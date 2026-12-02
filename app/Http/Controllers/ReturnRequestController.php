@@ -97,14 +97,19 @@ class ReturnRequestController extends Controller
                     ]);
                 }
 
+                $alreadyRequestedQuantities = DB::table('return_request_items')
+                    ->join('return_requests', 'return_requests.id', '=', 'return_request_items.return_request_id')
+                    ->where('return_requests.order_id', $ownedOrder->id)
+                    ->whereIn('return_request_items.order_item_id', $orderItems->keys())
+                    ->whereNotIn('return_requests.status', ['rejected', 'cancelled'])
+                    ->select('return_request_items.order_item_id')
+                    ->selectRaw('SUM(return_request_items.quantity) as requested_quantity')
+                    ->groupBy('return_request_items.order_item_id')
+                    ->pluck('requested_quantity', 'order_item_id');
+
                 foreach ($orderItems as $orderItem) {
                     $requestedQuantity = (int) $requestedLines[$orderItem->id]['quantity'];
-                    $alreadyRequested = (int) DB::table('return_request_items')
-                        ->join('return_requests', 'return_requests.id', '=', 'return_request_items.return_request_id')
-                        ->where('return_requests.order_id', $ownedOrder->id)
-                        ->where('return_request_items.order_item_id', $orderItem->id)
-                        ->whereNotIn('return_requests.status', ['rejected', 'cancelled'])
-                        ->sum('return_request_items.quantity');
+                    $alreadyRequested = (int) ($alreadyRequestedQuantities[$orderItem->id] ?? 0);
 
                     if ($requestedQuantity + $alreadyRequested > $orderItem->quantity) {
                         throw ValidationException::withMessages([

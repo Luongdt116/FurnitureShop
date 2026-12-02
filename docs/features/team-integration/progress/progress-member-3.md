@@ -6,7 +6,7 @@ Cập nhật: 26/11/2026
 
 | Mục | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| 1. Nhận layout và thống nhất route contract | Hoàn thành | Route contract và quy ước giao diện được ghi tại `route-contract-member-1.md`. |
+| 1. Nhận layout và thống nhất route contract | Hoàn thành | Route contract và quy ước giao diện được ghi tại `../route-contracts/route-contract-member-1.md`. |
 | 2. Đơn hàng khách | Đã triển khai | Danh sách/chi tiết đơn, snapshot sản phẩm và giá, địa chỉ, payment, lịch sử, tracking, hủy có lý do và thời hạn thanh toán. Timeout xử lý bằng scheduler và `CancellationService`. |
 | 3. Đổi trả, hoàn tiền, đánh giá | Đã triển khai | Có thể tạo nhiều yêu cầu trên một đơn; kiểm tra quyền sở hữu và số lượng; hỗ trợ lý do, ảnh bằng chứng, trạng thái/phản hồi admin; đánh giá gắn với đơn đã giao. `refund_amount` được yêu cầu khi hoàn tất loại refund. |
 | 4. Admin đơn hàng và người dùng | Đã triển khai | Có lọc/tìm kiếm/phân trang, chi tiết đơn, payment, trạng thái, tracking, lịch sử; quản lý role/trạng thái người dùng với middleware admin. |

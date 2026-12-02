@@ -1,0 +1,50 @@
+# Tiến độ Backend theo PROMPT_BE_FURNITURESHOP_V2
+
+Cập nhật khởi tạo: 2026-12-02  
+Nguồn checklist: `docs/02-backend/phase-00-planning/PROMPT_BE_FURNITURESHOP_V2.docx`
+
+## Cách ghi nhận
+
+- Trước khi bắt đầu, đối chiếu từng mục với code, migrations và tài liệu tiến độ cũ. Trạng thái khởi tạo **Cần đối chiếu hiện trạng** không có nghĩa là chưa làm.
+- Cập nhật ngay sau khi hoàn thành mỗi mục lớn `[TASK]`, không đợi xong toàn bộ prompt.
+- Chỉ ghi **Đạt** khi có bằng chứng kiểm tra được (file/route/service, lệnh kiểm tra hoặc test phù hợp). Ghi **Đang làm**, **Chờ tích hợp** hoặc **Bị chặn** nếu chưa đủ điều kiện; nêu rõ phần còn thiếu.
+- Mỗi lần cập nhật ghi ngày, bằng chứng và người cập nhật. Nếu mã nguồn hiện có đã hoàn thành một mục, xác minh lại rồi ghi nhận, không làm lại chỉ để khớp tracker.
+
+## Điều kiện đầu vào FE
+
+Prompt FE đã được phân bổ tại `docs/03-frontend/phase-01-setup/`; các phase và bằng chứng được theo dõi ở `docs/03-frontend/progress-frontend.md`. Prompt BE coi giao diện hiện tại là UI Freeze. Tracker FE ghi phase 01 đã bàn giao; các luồng còn lại đang chờ xác minh hoặc chưa hoàn thành, đặc biệt Admin Catalog và nghiệm thu end-to-end chatbot. Đối chiếu tracker FE khi tích hợp backend, không coi prompt FE đã đồng nghĩa toàn bộ FE đã được nghiệm thu.
+
+## Thành viên 1 — Nền tảng, Storefront, báo cáo và Admin Catalog
+
+| Mục TASK | Trạng thái | Cập nhật | File đã sửa/tạo, luồng MVC và bằng chứng / phần còn thiếu | Người cập nhật |
+| --- | --- | --- | --- | --- |
+| Khảo sát dự án và đối chiếu index | Cần đối chiếu hiện trạng | — | — | — |
+| Nền tảng backend dùng chung | Cần đối chiếu hiện trạng | — | — | — |
+| Storefront | Cần đối chiếu hiện trạng | — | — | — |
+| Dashboard, báo cáo và CSV | Cần đối chiếu hiện trạng | — | — | — |
+| Ghép routes, trang công khai và newsletter | Cần đối chiếu hiện trạng | — | — | — |
+| Admin sản phẩm, danh mục và coupons | Cần đối chiếu hiện trạng | — | — | — |
+| Feature tests và kiểm tra bàn giao | Cần đối chiếu hiện trạng | — | — | — |
+
+## Thành viên 2 — Giỏ hàng, Checkout, Payment, Tài khoản và Kho
+
+| Mục TASK | Trạng thái | Cập nhật | File đã sửa/tạo, luồng MVC và bằng chứng / phần còn thiếu | Người cập nhật |
+| --- | --- | --- | --- | --- |
+| Khảo sát và Enum chuẩn hóa | Cần đối chiếu hiện trạng | — | — | — |
+| Giỏ guest, gộp giỏ và coupon | Cần đối chiếu hiện trạng | — | — | — |
+| Checkout và chống đặt vượt tồn | Cần đối chiếu hiện trạng | — | — | — |
+| Thanh toán, timeout, CancellationService và StockService | Cần đối chiếu hiện trạng | — | — | — |
+| Auth, hồ sơ, mật khẩu và địa chỉ | Cần đối chiếu hiện trạng | — | — | — |
+| Cấp dữ liệu cho Checkout và Payment | Cần đối chiếu hiện trạng | — | — | — |
+| Feature tests và kiểm tra bàn giao | Cần đối chiếu hiện trạng | — | — | — |
+
+## Thành viên 3 — Đơn hàng, Returns, Reviews, Chatbot và Admin
+
+| Mục TASK | Trạng thái | Cập nhật | File đã sửa/tạo, luồng MVC và bằng chứng / phần còn thiếu | Người cập nhật |
+| --- | --- | --- | --- | --- |
+| Khảo sát và migration ảnh bằng chứng | Cần đối chiếu hiện trạng | — | — | — |
+| Đơn khách và tra cứu vãng lai | Cần đối chiếu hiện trạng | — | — | — |
+| Đổi trả, hoàn tiền và đánh giá | Cần đối chiếu hiện trạng | — | — | — |
+| Admin đơn hàng, đổi trả và người dùng | Cần đối chiếu hiện trạng | — | — | — |
+| Chatbot FurnitureShop | Cần đối chiếu hiện trạng | — | — | — |
+| Feature tests, EXPLAIN và kiểm tra bàn giao | Cần đối chiếu hiện trạng | — | — | — |

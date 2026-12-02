@@ -11,8 +11,9 @@
         <div class="cart-page-layout"><div class="cart-page-list" aria-label="Sản phẩm trong giỏ">
             @foreach ($items as $item)
                 @php($product = $item->product ?? null)
+                @php($productImage = $product?->image ?? $product?->images?->firstWhere('is_primary', true)?->path ?? $product?->images?->first()?->path)
                 <article class="cart-page-item" id="cart-item-{{ $item->id }}">
-                    <img class="cart-page-image" src="{{ asset('storage/'.($product?->image ?? $product?->primaryImage?->path ?? 'images/product-placeholder.webp')) }}" alt="{{ $product?->name ?? 'Sản phẩm' }}">
+                    <img class="cart-page-image" src="{{ asset('storage/'.($productImage ?? 'images/product-placeholder.webp')) }}" alt="{{ $product?->name ?? 'Sản phẩm' }}">
                     <div><h2 class="cart-page-item-title">{{ $product?->name ?? 'Sản phẩm không còn khả dụng' }}</h2><p class="cart-page-item-meta mb-2">{{ $product?->sku ?? '' }}</p>
                         <form action="{{ url('/cart/items/'.$item->id) }}" method="POST" class="d-flex align-items-center gap-3 flex-wrap">@csrf @method('PATCH')
                             <label class="cart-page-muted" for="cart-quantity-{{ $item->id }}">Số lượng</label><div class="cart-page-quantity" data-cart-quantity><button type="button" aria-label="Giảm số lượng" data-cart-quantity-step="-1">−</button><input id="cart-quantity-{{ $item->id }}" name="quantity" type="number" min="1" max="{{ max(1, $product?->stock ?? 999) }}" value="{{ $item->quantity }}" required><button type="button" aria-label="Tăng số lượng" data-cart-quantity-step="1">+</button></div><button class="btn btn-outline btn-sm" type="submit">Cập nhật</button>

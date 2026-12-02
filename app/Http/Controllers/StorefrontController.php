@@ -27,16 +27,16 @@ class StorefrontController extends Controller
 
         // 2. Best Sellers
         $bestSellers = Product::query()
+            ->active()
             ->with(['category', 'images'])
-            ->where('is_active', true)
             ->orderByDesc('discount_percent')
             ->take(6)
             ->get();
 
         // 3. Flash Sale (Special Offers)
         $flashSales = Product::query()
+            ->active()
             ->with(['category', 'images'])
-            ->where('is_active', true)
             ->where('discount_percent', '>', 0)
             ->orderByDesc('discount_percent')
             ->take(4)
@@ -67,8 +67,8 @@ class StorefrontController extends Controller
         }
 
         $query = Product::query()
-            ->with(['category', 'images'])
-            ->where('is_active', true);
+            ->active()
+            ->with(['category', 'images']);
 
         $selectedCategory = $request->query('category', 'all');
         $selectedRoom = $request->query('room', 'all');
@@ -209,8 +209,8 @@ class StorefrontController extends Controller
 
         $searchTerm = "%{$query}%";
         $results = Product::query()
+            ->active()
             ->with(['category', 'images'])
-            ->where('is_active', true)
             ->where(function ($q) use ($searchTerm) {
                 $q->where('name', 'like', $searchTerm)
                   ->orWhere('sku', 'like', $searchTerm)
@@ -259,9 +259,9 @@ class StorefrontController extends Controller
     public function productDetail(string $slug): View
     {
         $product = Product::query()
+            ->active()
             ->with(['category', 'images', 'reviews.user'])
-            ->where('slug', $slug)
-            ->orWhere('id', $slug)
+            ->where(fn ($query) => $query->where('slug', $slug)->orWhere('id', $slug))
             ->first();
 
         if (!$product) {
@@ -277,15 +277,15 @@ class StorefrontController extends Controller
         }
 
         $relatedProducts = Product::query()
+            ->active()
             ->with(['category', 'images'])
             ->where('category_id', $product->category_id)
             ->where('id', '!=', $product->id)
-            ->where('is_active', true)
             ->take(4)
             ->get();
 
         if ($relatedProducts->isEmpty()) {
-            $relatedProducts = Product::query()->with(['category', 'images'])->where('id', '!=', $product->id)->take(4)->get();
+            $relatedProducts = Product::query()->active()->with(['category', 'images'])->where('id', '!=', $product->id)->take(4)->get();
         }
 
         $reviews = $product->reviews ?? collect();

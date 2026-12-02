@@ -8,6 +8,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\ReturnRequest;
 use App\Services\CancellationService;
 use App\Services\ReturnInventoryService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +55,17 @@ class OrderController extends Controller
         ]);
 
         $orders = Order::query()
-            ->with('user')
+            ->select([
+                'id',
+                'order_code',
+                'recipient_name',
+                'phone',
+                'payment_method',
+                'payment_status',
+                'status',
+                'total',
+                'created_at',
+            ])
             ->withCount('items')
             ->when($filters['q'] ?? null, function ($query, string $term) {
                 $query->where(function ($query) use ($term) {
@@ -66,8 +77,8 @@ class OrderController extends Controller
             })
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
             ->when($filters['payment_status'] ?? null, fn ($query, string $status) => $query->where('payment_status', $status))
-            ->when($filters['from'] ?? null, fn ($query, string $date) => $query->whereDate('created_at', '>=', $date))
-            ->when($filters['to'] ?? null, fn ($query, string $date) => $query->whereDate('created_at', '<=', $date))
+            ->when($filters['from'] ?? null, fn ($query, string $date) => $query->where('created_at', '>=', Carbon::parse($date)->startOfDay()))
+            ->when($filters['to'] ?? null, fn ($query, string $date) => $query->where('created_at', '<=', Carbon::parse($date)->endOfDay()))
             ->latest()
             ->paginate(15)
             ->withQueryString();

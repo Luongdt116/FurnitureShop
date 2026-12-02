@@ -29,7 +29,18 @@ class OrderController extends Controller
 
         $orders = $request->user()
             ->orders()
-            ->with(['items', 'payments'])
+            // The listing only displays the order snapshot. Payments are not
+            // rendered here, so avoid loading that relation on every tab.
+            ->with(['items' => fn ($query) => $query->select([
+                'id',
+                'order_id',
+                'product_name',
+                'product_image',
+                'sku',
+                'quantity',
+                'unit_price',
+                'line_total',
+            ])])
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->latest()
             ->paginate(8)

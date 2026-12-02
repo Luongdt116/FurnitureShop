@@ -178,7 +178,7 @@ class ChatbotService
     private function findProducts(string $queryText): Collection
     {
         $query = Product::query()
-            ->where('is_active', true)
+            ->active()
             ->where('stock', '>', 0)
             ->whereHas('category', fn ($category) => $category->where('is_active', true))
             ->with(['category', 'primaryImage'])
@@ -217,7 +217,7 @@ class ChatbotService
     {
         $category = $this->categoryFor($queryText);
         $query = Product::query()
-            ->where('is_active', true)
+            ->active()
             ->where('stock', '>', 0)
             ->whereHas('category', fn ($categoryQuery) => $categoryQuery->where('is_active', true))
             ->with(['category', 'primaryImage'])
@@ -235,7 +235,7 @@ class ChatbotService
         $alternatives = $query->limit(5)->get();
         if ($alternatives->isEmpty() && $category !== null) {
             return Product::query()
-                ->where('is_active', true)
+                ->active()
                 ->where('stock', '>', 0)
                 ->whereHas('category', fn ($categoryQuery) => $categoryQuery->where('is_active', true))
                 ->with(['category', 'primaryImage'])

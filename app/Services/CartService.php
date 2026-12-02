@@ -23,7 +23,7 @@ class CartService
     public function add(?User $user, string $sessionId, ?string $pendingGuestSessionId, int $productId, int $quantity): Product
     {
         return DB::transaction(function () use ($user, $sessionId, $pendingGuestSessionId, $productId, $quantity): Product {
-            $product = Product::query()->where('is_active', true)->orderBy('id')->lockForUpdate()->find($productId);
+            $product = Product::query()->active()->orderBy('id')->lockForUpdate()->find($productId);
             if (!$product) {
                 throw ValidationException::withMessages(['product_id' => 'Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.']);
             }
@@ -62,7 +62,7 @@ class CartService
                 abort(404);
             }
 
-            $product = Product::query()->where('is_active', true)->orderBy('id')->lockForUpdate()->find($candidate->product_id);
+            $product = Product::query()->active()->orderBy('id')->lockForUpdate()->find($candidate->product_id);
             if (!$product) {
                 throw ValidationException::withMessages(['quantity' => 'Sản phẩm đã ngừng kinh doanh. Hãy xóa sản phẩm khỏi giỏ hàng.']);
             }
@@ -93,7 +93,7 @@ class CartService
     public function updateProductQuantity(?User $user, string $sessionId, ?string $pendingGuestSessionId, int $productId, int $quantity): void
     {
         DB::transaction(function () use ($user, $sessionId, $pendingGuestSessionId, $productId, $quantity): void {
-            $product = Product::query()->where('is_active', true)->orderBy('id')->lockForUpdate()->find($productId);
+            $product = Product::query()->active()->orderBy('id')->lockForUpdate()->find($productId);
             if (!$product) {
                 throw ValidationException::withMessages(['quantity' => 'Sản phẩm đã ngừng kinh doanh. Hãy xóa sản phẩm khỏi giỏ hàng.']);
             }

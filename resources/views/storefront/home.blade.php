@@ -123,7 +123,7 @@
                         <i class="fas {{ $category->image ?? 'fa-couch' }}"></i>
                     </div>
                     <div class="cat-name">{{ $category->name }}</div>
-                    <div class="cat-count">{{ $category->products_count ?? $category->products()->count() }} sản phẩm</div>
+                    <div class="cat-count">{{ $category->products_count ?? 0 }} sản phẩm</div>
                 </a>
             @empty
                 {{-- Fallback Default High-Fi Showcase --}}

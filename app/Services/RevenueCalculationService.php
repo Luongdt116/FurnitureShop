@@ -191,7 +191,11 @@ class RevenueCalculationService
     public function getRecentOrders(int $limit = 6): Collection
     {
         return Order::query()
-            ->with(['user', 'items.product', 'returnRequests'])
+            ->with([
+                'user:id,name',
+                'items:id,order_id,product_name',
+                'returnRequests:id,order_id,status,return_type,refund_amount',
+            ])
             ->latest('created_at')
             ->take($limit)
             ->get();
@@ -214,7 +218,7 @@ class RevenueCalculationService
         bool $paginate = true,
     ): Collection|LengthAwarePaginator {
         $query = Order::query()
-            ->with(['user', 'coupon', 'returnRequests', 'items', 'payments'])
+            ->with(['returnRequests', 'payments'])
             ->when($startDate, fn ($query) => $query->where('created_at', '>=', $startDate->copy()->startOfDay()))
             ->when($endDate, fn ($query) => $query->where('created_at', '<=', $endDate->copy()->endOfDay()))
             ->latest('created_at');

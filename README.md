@@ -62,16 +62,16 @@ Xem log bằng `docker compose logs -f app scheduler`. Dừng các container b�
 
 | Thành viên | Phân hệ phụ trách | Trạng thái |
 | :--- | :--- | :--- |
-| **Teammate 1 (Platform & Reporting)** | **Nền tảng giao diện, Storefront cốt lõi & Báo cáo kế toán**: <br>- Master Layouts (`layouts.storefront`, `layouts.admin`), CSS Tokens, Reusable Components.<br>- Trang chủ, Trang danh mục kèm lọc, Trang chi tiết sản phẩm, Giỏ hàng trượt Drawer.<br>- Bảng điều khiển quản trị (Dashboard KPIs, Biểu đồ SVG 6 tháng, Cảnh báo tồn kho).<br>- Báo cáo doanh thu kế toán thuần túy (Bộ lọc kỳ, Bảng đối soát 10 cột, Xuất Excel CSV, In ấn bản in A4).<br>- Khung điều phối định tuyến chung (`routes/web.php`) và Tài liệu tích hợp. | **Hoàn thành (Tasks 1 - 7)** |
-| **Teammate 2** | **Quản trị Danh mục & Sản phẩm**: <br>- CRUD Danh mục sản phẩm, thứ tự hiển thị, phòng trưng bày.<br>- CRUD Sản phẩm, thông số kỹ thuật, chất liệu, kích thước, quản lý kho hàng.<br>- Tích hợp bộ lọc sâu danh mục Storefront. | *Đang triển khai* |
-| **Teammate 3** | **Quản trị Đơn hàng & Dịch vụ khách hàng**: <br>- Luồng đặt hàng Checkout, Quản lý đơn hàng (Orders).<br>- Quy trình đổi trả / hoàn tiền (Returns & Refunds workflow).<br>- Quản lý Mã giảm giá (Vouchers) & Thành viên (Users).<br>- Đánh giá và xếp hạng sản phẩm (Reviews). | *Đang triển khai* |
+| **Thành viên 1** | **Nền tảng chung, Storefront, Dashboard/Báo cáo và Admin Catalog**: middleware, cấu hình dùng chung, `routes/web.php`, trang cửa hàng, báo cáo doanh thu, sản phẩm/danh mục/coupons. | Theo phân công trong prompt hiện hành |
+| **Thành viên 2** | **Giỏ hàng, Checkout, Thanh toán, Tài khoản và Kho**: `CartService`, `OrderPlacementService`, `CancellationService`, `StockService` và các luồng liên quan. | Theo phân công trong prompt hiện hành |
+| **Thành viên 3** | **Tra cứu và quản lý đơn, Đổi trả, Đánh giá, Chatbot và Admin Đơn/Đổi trả/Người dùng**. | Theo phân công trong prompt hiện hành |
 
 ---
 
 ## 4. TÀI LIỆU DÀNH CHO THÀNH VIÊN TRONG NHÓM
 
-Tài liệu chi tiết hướng dẫn Teammate 2 và Teammate 3 cách tích hợp code, kế thừa layout, dùng components chung và cắm controller:
-👉 **[Xem Tài Liệu Hướng Dẫn Tích Hợp Chi Tiết (INTEGRATION GUIDE)](docs/INTEGRATION_GUIDE.md)**
+Tài liệu được sắp xếp theo giai đoạn và có route contract, prompt FE/BE cùng tiến độ bàn giao:
+👉 **[Mở bản đồ tài liệu dự án](docs/README.md)**
 
 ---
 

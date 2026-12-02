@@ -1,0 +1,71 @@
+# Backend system design
+
+## Luồng MVC bắt buộc
+
+```text
+HTTP → routes/web.php → middleware → FormRequest → Policy → Controller
+    → Service (nghiệp vụ/transaction) → Eloquent Model/DB
+    → View/redirect hoặc JSON response
+```
+
+- Route chỉ khai báo URI, name, middleware và action. TV1 là chủ sở hữu `routes/web.php`; TV2/TV3 bàn giao route contract.
+- FormRequest validate input; Policy/middleware xác thực role, ownership và trạng thái user.
+- Controller điều phối, nạp dữ liệu và trả đúng Blade/JSON; không chứa luồng nghiệp vụ lớn.
+- Service xử lý quy tắc nghiệp vụ, transaction, locks, idempotency, trạng thái và stock; Model định nghĩa fillable/casts/relations/scopes.
+- Blade render ViewModel/data đã được Controller chuẩn bị; không query DB. JavaScript không là nguồn sự thật cho tiền, quyền, stock, payment hoặc trạng thái đơn.
+
+## Phân công boundary
+
+| Chủ sở hữu | Boundary chính | Điểm giao diện |
+| --- | --- | --- |
+| TV1 | nền tảng chung, storefront, dashboard/reports, catalog/coupon và route registry | cung cấp `CouponService`, middleware/limiter và ghép route contracts |
+| TV2 | cart, checkout, payment, auth/account, cancellation và mọi thay đổi `products.stock` | cung cấp Enum, `CancellationService`, `StockService` cho TV3 |
+| TV3 | orders/lookup, returns/reviews, chatbot, admin orders/returns/users | gọi services TV2, không tự cập nhật stock |
+
+## Nguồn dữ liệu và hợp đồng
+
+- Schema duy nhất: `database/migrations/`; không sửa migration đã chạy, không nhập SQL và không tạo schema/index trùng.
+- Tiền, giá snapshot, stock, refund và order status lấy/được xác nhận ở backend.
+- Return flow: tạo/duyệt không hoàn stock; chỉ ghi movement khi hàng đã nhận/kiểm tra và qua service TV2.
+- Query list/detail dùng eager loading/pagination; danh sách file được sửa và ngân sách query ghi vào tracker sau task.
+- Hạ tầng dev đang dùng file session/cache và queue `sync`; không mô tả job là chạy nền khi chưa có worker/driver production.
+
+## Mapping task → phase README
+
+Sau mỗi mục TASK hoàn tất, cập nhật đúng phase README dưới `docs/02-backend/` theo bảng. Nếu một task chạm hai boundary, cập nhật cả hai phase liên quan.
+
+| Thành viên / mục TASK | Phase README cần cập nhật |
+| --- | --- |
+| TV1-1 khảo sát/index | `phase-00-planning/`, `phase-01-foundation/` |
+| TV1-2 nền tảng chung | `phase-01-foundation/` |
+| TV1-3 storefront | `phase-03-catalog-inventory/` |
+| TV1-4 dashboard/report/CSV | `phase-06-admin/` |
+| TV1-5 routes/newsletter | `phase-01-foundation/` |
+| TV1-6 admin catalog/coupon | `phase-03-catalog-inventory/`, `phase-06-admin/` |
+| TV1-7 kiểm thử | `phase-08-verification/` |
+| TV2-1 Enum/schema | `phase-01-foundation/` |
+| TV2-2 cart/coupon | `phase-04-cart-checkout-payment/` |
+| TV2-3 checkout | `phase-04-cart-checkout-payment/` |
+| TV2-4 payment/timeout/cancel/stock | `phase-04-cart-checkout-payment/` |
+| TV2-5 auth/account/address | `phase-02-auth-account/` |
+| TV2-6 dữ liệu checkout/payment | `phase-04-cart-checkout-payment/` |
+| TV2-7 kiểm thử | `phase-08-verification/` |
+| TV3-1 evidence schema | `phase-05-orders-returns-reviews/` |
+| TV3-2 orders/guest lookup | `phase-05-orders-returns-reviews/` |
+| TV3-3 returns/refund/reviews | `phase-05-orders-returns-reviews/` |
+| TV3-4 admin orders/returns/users | `phase-06-admin/` |
+| TV3-5 chatbot | `phase-07-chatbot/` |
+| TV3-6 kiểm thử | `phase-08-verification/` |
+
+## Ghi nhận task để thành viên sau tiếp tục
+
+Tracker tiến độ: `docs/features/team-integration/progress/progress-backend.md`. Mỗi lần đóng mục cần ghi trạng thái, ngày, người thực hiện, file đã sửa/tạo, luồng MVC thực tế, route/schema/service contract, bằng chứng xác minh và phần còn lại.
+
+Đồng thời cập nhật:
+
+- phase README được mapping ở trên: kết quả task, file thực sự thay đổi, MVC flow thực tế, kiểm tra đã chạy và bước tiếp theo;
+- tài liệu `shared/` khi đổi hợp đồng/service/schema/ownership giữa thành viên;
+- `frontend/README.md` khi đổi route/field/status/action mà FE tiêu thụ;
+- `docs/01-system-design/CHANGELOG.md` để thành viên sau biết thay đổi nào vừa được chốt.
+
+Nếu task không đổi contract thiết kế, ghi rõ “không đổi contract”; không bỏ qua cập nhật vì phase đã có tài liệu. Không ghi hoàn thành khi chỉ mới sửa code mà chưa có bằng chứng.
