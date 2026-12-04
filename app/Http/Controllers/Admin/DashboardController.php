@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Product;
 use App\Models\User;
 use App\Services\RevenueCalculationService;
 use Illuminate\View\View;
@@ -27,13 +28,25 @@ class DashboardController extends Controller
         // Member count
         $customerCount = User::query()->where('role', 'customer')->count();
 
+        // Top featured / bestselling products
+        $topProducts = Product::query()
+            ->with(['category', 'images'])
+            ->withCount('reviews')
+            ->withAvg('reviews', 'rating')
+            ->where('is_active', true)
+            ->orderByDesc('discount_percent')
+            ->orderByDesc('id')
+            ->take(4)
+            ->get();
+
         return view('admin.dashboard', compact(
             'kpi',
             'revenueTrend',
             'categoryBreakdown',
             'recentOrders',
             'lowStockProducts',
-            'customerCount'
+            'customerCount',
+            'topProducts'
         ));
     }
 }
