@@ -58,4 +58,11 @@ Chi tiết file/luồng MVC theo từng phase nằm trong `docs/03-frontend/phas
 
 ## Tuan6 là chuẩn giao diện
 
-Các Blade page triển khai theo bố cục `index.html` và `admin.html` tại `D:\WORK\NAM4\3CDTH\Tuan6\Chuyen De Tong Hop 2`. Duy trì thuần MVC: route -> controller -> Blade; không dùng các trang HTML mẫu như một ứng dụng SPA. Bảo toàn section order, lưới, khoảng cách, font, màu và tương tác; chỉ tối ưu tài nguyên tải bằng entrypoint theo layout/trang và lazy loading ảnh ngoài màn hình.
+Tuan6 là mẫu high-fidelity ngoài repository. Chỉ mở `index.html`, `admin.html` và CSS trong thư mục Tuan6 nếu bản sao đó có trên máy thành viên. Tài liệu FE và Blade/CSS/JS đã commit trong repository là nguồn chuẩn dùng chung, nên không phụ thuộc đường dẫn máy của TV3. Duy trì thuần MVC: route -> controller -> Blade; không dùng trang HTML mẫu như SPA. Bảo toàn section order, lưới, khoảng cách, font, màu và tương tác; chỉ tối ưu tài nguyên tải bằng entrypoint theo layout/trang và lazy loading ảnh ngoài màn hình.
+
+
+## Field contract checkout, đổi trả và đánh giá
+
+- Checkout: `idempotency_key`, `recipient_name`, `phone`, `province`, `district`, `ward`, `address_line`, `note`, `payment_method`; Chỉ chấp nhận `cod` và `online_demo` trong hợp đồng hiện tại. Dữ liệu tài khoản có thể điền sẵn; không yêu cầu `address_id` nếu không bổ sung điều khiển tương ứng và được nhóm thống nhất.
+- Đổi trả: một ảnh tùy chọn `evidence` (JPEG/PNG/WebP), giới hạn server 4 MB. Bố cục không đổi khi chỉnh hợp đồng field.
+- Đánh giá: `comment` tối đa 1.000 ký tự cả ở giao diện và backend.

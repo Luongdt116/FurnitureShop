@@ -238,7 +238,7 @@
                                                 </div>
                                                 <div class="col-12">
                                                     <label for="review-comment-{{ $item->id }}" class="form-label">Nhận xét</label>
-                                                    <textarea name="comment" id="review-comment-{{ $item->id }}" class="form-control form-textarea" rows="3" maxlength="5000" placeholder="Chia sẻ cảm nhận của bạn"></textarea>
+                                                    <textarea name="comment" id="review-comment-{{ $item->id }}" class="form-control form-textarea" rows="3" maxlength="1000" placeholder="Chia sẻ cảm nhận của bạn"></textarea>
                                                 </div>
                                                 <div class="col-12"><button type="submit" class="btn btn-outline btn-sm" id="review-submit-{{ $item->id }}">Gửi đánh giá</button></div>
                                             </div>

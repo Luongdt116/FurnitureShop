@@ -1,7 +1,7 @@
-# Tiến độ Backend theo PROMPT_BE_FURNITURESHOP_V2
+# Tiến độ Backend theo PROMPT_BE_FURNITURESHOP_V3
 
 Cập nhật khởi tạo: 2026-12-02  
-Nguồn checklist: `docs/02-backend/phase-00-planning/PROMPT_BE_FURNITURESHOP_V2.docx`
+Nguồn checklist: `docs/02-backend/phase-00-planning/PROMPT_BE_FURNITURESHOP_V3.docx`
 
 ## Cách ghi nhận
 

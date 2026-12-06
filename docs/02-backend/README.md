@@ -2,7 +2,7 @@
 
 Backend được chia theo luồng triển khai để dễ bàn giao và tránh hai thành viên cùng sửa một phần.
 
-Prompt tổng thể có **Phase Map riêng cho TV1, TV2, TV3**. Mỗi phase chỉ rõ mục tiêu, luồng MVC thuần, file hiện có cần đọc và file cần tạo/cập nhật nếu thiếu. Sau từng mục TASK, ghi các file thực sự đã sửa/tạo và bằng chứng vào [tracker Backend](../features/team-integration/progress/progress-backend.md); đối chiếu [tracker Frontend](../03-frontend/progress-frontend.md) trước khi tích hợp View.
+Prompt hiện hành là [`phase-00-planning/PROMPT_BE_FURNITURESHOP_V3.docx`](phase-00-planning/PROMPT_BE_FURNITURESHOP_V3.docx), có **Phase Map riêng cho TV1, TV2, TV3**. Hướng dẫn đọc tài liệu bắt buộc theo từng thành viên nằm tại [`phase-00-planning/README.md`](phase-00-planning/README.md); Bản V2 đã bị xóa; chỉ dùng V3 làm hợp đồng hiện hành. Mỗi phase chỉ rõ mục tiêu, luồng MVC thuần, file hiện có cần đọc và file cần tạo/cập nhật nếu thiếu. Sau từng mục TASK, ghi các file thực sự đã sửa/tạo và bằng chứng vào [tracker Backend](../features/team-integration/progress/progress-backend.md); đối chiếu [tracker Frontend](../03-frontend/progress-frontend.md) trước khi tích hợp View.
 
 | Giai đoạn | Phạm vi chính |
 | --- | --- |
@@ -38,7 +38,7 @@ Mỗi numbered task trong prompt có phase README đích. Dùng mapping dưới 
 | TV2-5 auth/account | `phase-02-auth-account/` |
 | TV2-6 checkout/payment view data | `phase-04-cart-checkout-payment/` |
 | TV2-7 verification | `phase-08-verification/` |
-| TV3-1 evidence schema | `phase-05-orders-returns-reviews/` |
+| TV3-1 evidence storage alignment | `phase-05-orders-returns-reviews/` |
 | TV3-2 customer orders/lookup | `phase-05-orders-returns-reviews/` |
 | TV3-3 returns/refunds/reviews | `phase-05-orders-returns-reviews/` |
 | TV3-4 admin orders/returns/users | `phase-06-admin/` |

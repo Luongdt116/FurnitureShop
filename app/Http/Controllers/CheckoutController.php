@@ -41,8 +41,8 @@ class CheckoutController extends Controller
             'ward' => ['required', 'string', 'max:100'],
             'address_line' => ['required', 'string', 'max:500'],
             'note' => ['nullable', 'string', 'max:5000'],
-            'payment_method' => ['required', 'in:cod,online_demo,vnpay,vietqr'],
-            'idempotency_key' => ['nullable', 'string', 'max:64'],
+            'payment_method' => ['required', 'in:cod,online_demo'],
+            'idempotency_key' => ['required', 'uuid', 'max:64'],
         ]);
 
         $order = $this->orderPlacementService->place(

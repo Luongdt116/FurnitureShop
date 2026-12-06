@@ -1,4 +1,4 @@
-> **TÀI LIỆU CŨ — KHÔNG DÙNG LÀM HỢP ĐỒNG TRIỂN KHAI.** Phân công module trong tài liệu này đã lỗi thời và mâu thuẫn với prompt hiện hành. Xem `../../02-backend/phase-00-planning/PROMPT_BE_FURNITURESHOP_V2.docx`, `../../03-frontend/phase-01-setup/PROMPT_FE_FURNITURESHOP.docx` và `../../features/team-integration/`.
+> **TÀI LIỆU CŨ — KHÔNG DÙNG LÀM HỢP ĐỒNG TRIỂN KHAI.** Phân công module trong tài liệu này đã lỗi thời và mâu thuẫn với prompt hiện hành. Xem `../../02-backend/phase-00-planning/PROMPT_BE_FURNITURESHOP_V3.docx`, `../../03-frontend/phase-01-setup/PROMPT_FE_FURNITURESHOP.docx` và `../../features/team-integration/`.
 
 # TÀI LIỆU HƯỚNG DẪN TÍCH HỢP & QUY CHUẨN DỰ ÁN (INTEGRATION GUIDELINES)
 > **Dự Án**: AURA LIVING &bull; Cửa Hàng Nội Thất Bắc Âu Cao Cấp (FurnitureShop)  

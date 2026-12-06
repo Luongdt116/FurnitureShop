@@ -18,7 +18,7 @@ Thư mục này sắp xếp tài liệu theo vòng đời dự án và tách tà
 
 - Frontend: `03-frontend/phase-01-setup/PROMPT_FE_FURNITURESHOP.docx`
 - Tiến độ các phase FE: `03-frontend/progress-frontend.md`
-- Backend: `02-backend/phase-00-planning/PROMPT_BE_FURNITURESHOP_V2.docx`
+- Backend: `02-backend/phase-00-planning/PROMPT_BE_FURNITURESHOP_V3.docx`
 - Rà soát tương thích: `01-system-design/shared/review-prompt-mvc-3-thanh-vien.md`
 - Thiết kế FE/BE và nhật ký quyết định: `01-system-design/`
 - Route contract và tiến độ nhóm: `features/team-integration/`

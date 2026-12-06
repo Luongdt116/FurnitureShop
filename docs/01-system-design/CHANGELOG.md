@@ -9,3 +9,12 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 - Tạo yêu cầu trong prompt BE để từng thành viên cập nhật phase README, tracker và design docs sau mỗi mục TASK; ghi file thật sự sửa/tạo, MVC flow, contract, evidence và bước kế tiếp.
 - Mapping từng mục TV1/TV2/TV3 sang phase backend được ghi tại `docs/02-backend/README.md`; `PHASE_UPDATE_TEMPLATE.md` chuẩn hóa record để thành viên sau tiếp tục. Prompt yêu cầu cập nhật `backend/README.md` và changelog sau mỗi mục; cập nhật `shared/`/`frontend/` khi hợp đồng liên quan thay đổi.
 - Nguồn kiểm tra: các View hiện có, route contract và prompt FE. Những ghi chú E2E/placeholder trước đó vẫn được giữ làm follow-up kỹ thuật, không được diễn giải thành thay đổi thiết kế.
+
+
+## 2026-12-06 — BE V3 đồng bộ form FE và phân công tài liệu theo máy thành viên
+
+- Chốt prompt V3 làm bản giao việc hiện hành. Ghi rõ tài liệu phải đọc chung và danh sách phase/route-contract riêng cho TV1, TV2, TV3 bằng đường dẫn tương đối từ repo; đường dẫn Tuan6 chỉ là tham khảo ngoài repo nếu máy đó có.
+- Khớp checkout với payload hiện có: `recipient_name`, `phone`, `province`, `district`, `ward`, `address_line`, `note`, `payment_method`, `idempotency_key`; không ép `address_id` khi form không gửi.
+- Khớp đổi trả với một ảnh `evidence`, tối đa 4 MB; ảnh mới phải lưu private, giữ tương thích dữ liệu legacy. Đánh giá giới hạn 1.000 ký tự ở Blade và Controller.
+- Khóa PHPUnit về MySQL `furniture_test`; `Tests\TestCase` kiểm tra connection và hậu tố `_test` trước khi boot Laravel, ngăn migration nhầm database dev.
+- Checkout chỉ chấp nhận `cod`/`online_demo`, bắt buộc idempotency key UUID; giao TV2 thay phép tính tiền float hiện có bằng decimal chính xác trước nghiệm thu.

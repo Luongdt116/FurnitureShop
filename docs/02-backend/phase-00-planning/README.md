@@ -1,7 +1,58 @@
 # Backend planning
 
-Đặt prompt backend có version và quyết định phạm vi/ownership trước khi chia việc triển khai. Prompt hiện hành gồm phần hợp đồng chung và ba prompt theo thành viên.
+Prompt Backend hiện hành là [`PROMPT_BE_FURNITURESHOP_V3.docx`](PROMPT_BE_FURNITURESHOP_V3.docx). V3 là nguồn giao việc duy nhất; bản V2 đã được xóa. Mỗi thành viên làm trên máy riêng cần checkout cùng repo, mở prompt V3 từ đường dẫn tương đối trong repo và chỉ làm đúng phần thành viên của mình. Không phụ thuộc ổ đĩa, đường dẫn Windows cá nhân, hoặc tệp mẫu chưa commit.
+
+## Tài liệu phải đọc theo thành viên
+
+Mọi thành viên đọc trước:
+
+- `docs/01-system-design/shared/README.md` — schema, ownership và hợp đồng tích hợp đã chốt.
+- `docs/01-system-design/backend/README.md` — luồng MVC và ranh giới Controller/Service/Model.
+- `docs/01-system-design/frontend/README.md` — routes, View, field và quy tắc UI Freeze.
+- `docs/03-frontend/progress-frontend.md` — tiến độ/handoff FE và các follow-up.
+- `docs/features/team-integration/route-contracts/README.md` — quy tắc khai báo route; kiểm tra thêm hợp đồng theo thành viên bên dưới.
+- `docs/02-backend/README.md` và `docs/features/team-integration/progress/progress-backend.md` — phase/task mapping và trạng thái việc đã bàn giao.
+- `database/migrations/`, Models, Controllers, Services và Blade hiện có — nguồn sự thật của schema/code. Không dùng SQL cũ để dựng lại DB.
+
+### TV1 — nền tảng, storefront, báo cáo, admin catalog
+
+Đọc prompt V3 phần TV1, cộng thêm:
+
+- `docs/02-backend/phase-01-foundation/README.md`
+- `docs/02-backend/phase-03-catalog-inventory/README.md`
+- `docs/02-backend/phase-06-admin/README.md`
+- `docs/02-backend/phase-08-verification/README.md`
+- `docs/features/team-integration/route-contracts/route-contract-member-1.md` và `member-2-route-contract.md` để ghép route thống nhất, không khai báo trùng. TV1 là chủ sở hữu duy nhất của `routes/web.php`.
+
+### TV2 — giỏ hàng, checkout, thanh toán, auth/account, stock
+
+Đọc prompt V3 phần TV2, cộng thêm:
+
+- `docs/02-backend/phase-01-foundation/README.md`
+- `docs/02-backend/phase-02-auth-account/README.md`
+- `docs/02-backend/phase-04-cart-checkout-payment/README.md`
+- `docs/02-backend/phase-08-verification/README.md`
+- `docs/features/team-integration/route-contracts/member-2-route-contract.md` để gửi route contract cho TV1; TV2 không tự sửa `routes/web.php`.
+
+### TV3 — orders, returns, reviews, chatbot, admin orders
+
+Đọc prompt V3 phần TV3, cộng thêm:
+
+- `docs/02-backend/phase-01-foundation/README.md`
+- `docs/02-backend/phase-05-orders-returns-reviews/README.md`
+- `docs/02-backend/phase-06-admin/README.md`
+- `docs/02-backend/phase-07-chatbot/README.md`
+- `docs/02-backend/phase-08-verification/README.md`
+- `docs/features/team-integration/route-contracts/route-contract-member-1.md` (hợp đồng orders/returns/admin/chat) và `member-2-route-contract.md` (hợp đồng checkout/các phụ thuộc TV2).
+
+Tuan6 là nguồn tham khảo giao diện ngoài repo, không phải tài liệu bắt buộc để máy khác chạy. Dùng bản sao tại `D:\WORK\NAM4\3CDTH\Tuan6\Chuyen De Tong Hop 2` chỉ khi máy thành viên có thư mục đó. Khi không có, các tài liệu `docs/01-system-design/frontend/README.md`, `docs/03-frontend/progress-frontend.md` và View/CSS/JS hiện có trong repo là nguồn chuẩn; không được dựa vào đường dẫn máy của TV3.
+
+## Điểm cần xử lý trước khi coi BE hoàn tất
+
+- TV2: rà lại `OrderPlacementService` đang cộng/nhân tiền qua `float`; chuyển phép tính tiền sang biểu diễn decimal chính xác, giữ snapshot khớp schema và thêm kiểm chứng không sai lệch. Khóa sản phẩm theo ID tăng dần, kiểm tồn trong transaction và unique idempotency key hiện đã có; vẫn phải chạy kiểm thử đồng thời trên MySQL test DB.
+- TV3: `ReturnRequestController` hiện lưu ảnh đổi trả trên public disk. Chuyển ảnh mới sang private storage và phục vụ qua route có Policy; giữ cách đọc an toàn cho ảnh legacy.
+- Checkout hiện giới hạn payment method theo FE (`cod`, `online_demo`) và yêu cầu idempotency key UUID. Nếu muốn bật cổng mới hoặc đổi field, cập nhật FE contract trước.
 
 ## Task implementation records
 
-Giữ nguyên scope/contract ở phần trên. Khi một task được mapping vào phase này và đạt, thêm dated record theo `../PHASE_UPDATE_TEMPLATE.md`; ghi đúng file tạo/sửa, MVC flow thực tế, contract, bằng chứng và bước tiếp theo.
+Giữ scope/contract trong V3. Khi task được mapping vào phase này và đạt, thêm dated record theo `../PHASE_UPDATE_TEMPLATE.md`; ghi file thực sự tạo/sửa, MVC flow, contract, bằng chứng và bước tiếp theo.

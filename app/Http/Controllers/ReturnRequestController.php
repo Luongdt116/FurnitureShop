@@ -46,7 +46,7 @@ class ReturnRequestController extends Controller
         $validated = $request->validate([
             'return_type' => ['required', Rule::in(['exchange', 'refund'])],
             'reason' => ['required', 'string', 'max:5000'],
-            'evidence' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'evidence' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.order_item_id' => ['required', 'integer', 'distinct'],
             'items.*.quantity' => ['required', 'integer', 'min:0'],
