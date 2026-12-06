@@ -1,28 +1,7 @@
-/* ==========================================================================
-   AURA LIVING - Main Application Bundle
-   Bootstrap 5.3 + Font Awesome 6.4 + Aura Living Design System
-   ========================================================================== */
-
-/* 1. Bootstrap 5.3 Framework */
+/* Storefront assets shared with the Tuan6 reference. */
 @import 'bootstrap/dist/css/bootstrap.min.css';
-
-/* 2. Font Awesome 6.4.0 */
 @import '@fortawesome/fontawesome-free/css/all.min.css';
-
-/* 3. Aura Living Design Tokens */
 @import './tokens.css';
-
-/* 4. Aura Living Base & Common Components */
 @import './base.css';
-
-/* 5. Aura Living Storefront Pages */
 @import './storefront.css';
-
-/* 6. Aura Living Admin & Reports */
-@import './admin.css';
-
-/* 7. Aura Living Chatbot Widget */
 @import './chatbot.css';
-
-/* Customer commerce pages */
-@import './modules/customer-commerce.css';

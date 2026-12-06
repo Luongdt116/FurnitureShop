@@ -3,7 +3,7 @@
 Cập nhật: 2026-12-02  
 Nguồn đối chiếu: `PROMPT_FE_FURNITURESHOP.docx`, các View hiện có trong `resources/views/`, route contract và `features/team-integration/progress/progress-member-3.md`.
 
-Theo xác nhận của nhóm ngày 2026-12-02, FE đã hoàn thành và bàn giao cho BE. Các trạng thái “chờ xác minh/chưa hoàn thành” bên dưới là các ghi nhận từ lần đối chiếu code trước đó; hãy kiểm tra branch FE mới nhất trước khi coi chúng là blocker hoặc yêu cầu làm lại.
+Frontend đang được đồng bộ lại theo mẫu Tuan6 sau khi đối chiếu trực tiếp với code hiện có. Trạng thái phase bên dưới chỉ ghi nhận phần đã triển khai; không được xem là nghiệm thu giao diện cho đến khi từng trang được so khớp bố cục với `index.html`/`admin.html` trong thư mục mẫu. Các tối ưu tải chỉ được chấp nhận khi ảnh chụp trước/sau vẫn giữ nguyên bố cục và hiệu ứng mẫu.
 
 ## Quy ước trạng thái
 
@@ -27,3 +27,10 @@ Theo xác nhận của nhóm ngày 2026-12-02, FE đã hoàn thành và bàn gia
 ## Điều kiện cho Backend bắt đầu
 
 Backend có thể triển khai theo hợp đồng UI Freeze hiện tại. Khi tích hợp, đối chiếu từng endpoint/data contract với phase FE tương ứng; nếu cần đổi route, field hoặc trạng thái giao diện, cập nhật route contract và ghi rõ ảnh hưởng trước khi sửa.
+
+
+## Chuẩn giao diện bắt buộc: Tuan6
+
+Nguồn chuẩn duy nhất là `D:\WORK\NAM4\3CDTH\Tuan6\Chuyen De Tong Hop 2` (`index.html`, `admin.html`, `css/base.css`, `css/storefront.css`, `css/admin.css`, `css/chatbot.css`). Blade phải giữ đúng thứ tự section, hệ lưới, chiều rộng, khoảng cách, màu nền/nút, font, hiệu ứng và responsive của mẫu; chỉ thay dữ liệu tĩnh bằng dữ liệu Laravel. Dùng đúng class/id hiện có trong mẫu, không tự tạo bộ giao diện thay thế. Các link có thể điều hướng qua route MVC riêng, không chuyển ứng dụng thành SPA.
+
+Tối ưu tải mà không đổi diện mạo: dùng entrypoint CSS/JS theo storefront/admin; chỉ nạp CSS thương mại ở trang cart/checkout/account/order/return; chỉ nạp module JS khi trang có phần tử tương ứng; ảnh dưới màn hình dùng `loading="lazy"`, ảnh hero dùng `fetchpriority="high"` và `decoding="async"`; không trì hoãn font/ảnh LCP theo cách làm thay đổi bố cục. Bootstrap và Font Awesome giữ cùng phiên bản giữa hai layout.

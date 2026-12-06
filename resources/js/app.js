@@ -1,14 +1,12 @@
-import './bootstrap';
-import * as bootstrap from 'bootstrap';
-
-window.bootstrap = bootstrap;
-
-// Keep the chatbot bundle off admin and any page that does not render the widget.
-if (document.querySelector('chat-widget')) {
-    import('./chatbot');
+// Load interactive modules only on views that render their controls.
+const hasBootstrapControls = document.querySelector('[data-bs-toggle], [data-bs-dismiss], [data-bs-target]');
+if (hasBootstrapControls) {
+    import('bootstrap').then((bootstrap) => {
+        window.bootstrap = bootstrap;
+    });
 }
 
-import './modules/cart';
-import './modules/checkout';
-import './modules/account-auth';
-import './modules/payment-countdown';
+if (document.querySelector('chat-widget')) import('./chatbot');
+if (document.querySelector('[data-cart-quantity-step], [data-confirm-remove]')) import('./modules/cart');
+if (document.querySelector('[data-checkout-payment]')) import('./modules/checkout');
+if (document.querySelector('[data-payment-countdown]')) import('./modules/payment-countdown');

@@ -22,7 +22,7 @@ class DashboardController extends Controller
         $kpi = $this->revenueService->getSummaryMetrics();
         $revenueTrend = $this->revenueService->getMonthlyRevenueTrend(6);
         $recentOrders = $this->revenueService->getRecentOrders(6);
-        $lowStockProducts = $this->revenueService->getLowStockProducts(5, 5);
+        $topSellingProducts = $this->revenueService->getTopSellingProducts(5);
 
         // Member count
         $customerCount = User::query()->where('role', 'customer')->count();
@@ -32,7 +32,7 @@ class DashboardController extends Controller
             'revenueTrend',
             'categoryBreakdown',
             'recentOrders',
-            'lowStockProducts',
+            'topSellingProducts',
             'customerCount'
         ));
     }

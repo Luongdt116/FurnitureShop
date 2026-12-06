@@ -41,7 +41,7 @@
 
         <div class="hero-image-wrapper">
             <div class="hero-img-card">
-                <img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80" alt="Living Room Nordic Design">
+                <img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80" alt="Living Room Nordic Design" fetchpriority="high" decoding="async">
             </div>
             {{-- Floating Badges --}}
             <div class="floating-badge floating-badge-1">

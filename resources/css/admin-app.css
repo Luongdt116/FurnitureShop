@@ -1,0 +1,6 @@
+/* Admin entrypoint: same shared design tokens, admin-only page styles. */
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import '@fortawesome/fontawesome-free/css/all.min.css';
+@import './tokens.css';
+@import './base.css';
+@import './admin.css';

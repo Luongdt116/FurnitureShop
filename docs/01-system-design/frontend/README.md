@@ -54,3 +54,8 @@ Browser → Route → Middleware → FormRequest/Policy → Controller → Servi
 Không thay thiết kế FE khi backend hoàn thành một task. Nếu task làm thay đổi route, field, status, validation hoặc action khả dụng, cập nhật phần contract bị ảnh hưởng tại đây và route contract tương ứng; ghi ngày/lý do trong `docs/01-system-design/CHANGELOG.md`. Giữ UI Freeze và ghi việc cần FE xác nhận thay vì âm thầm đổi giao diện.
 
 Chi tiết file/luồng MVC theo từng phase nằm trong `docs/03-frontend/phase-*/README.md`.
+
+
+## Tuan6 là chuẩn giao diện
+
+Các Blade page triển khai theo bố cục `index.html` và `admin.html` tại `D:\WORK\NAM4\3CDTH\Tuan6\Chuyen De Tong Hop 2`. Duy trì thuần MVC: route -> controller -> Blade; không dùng các trang HTML mẫu như một ứng dụng SPA. Bảo toàn section order, lưới, khoảng cách, font, màu và tương tác; chỉ tối ưu tài nguyên tải bằng entrypoint theo layout/trang và lazy loading ảnh ngoài màn hình.

@@ -18,3 +18,10 @@ Route `/admin/*` → `auth`, `active`, `admin` middleware → route-specific For
 ## Trạng thái hiện tại
 
 Nhóm xác nhận FE đã bàn giao. Lần đọc checkout trước cho thấy Dashboard/revenue/orders/users có View, còn Catalog trỏ placeholder và chưa có danh sách Admin Returns riêng. Đối chiếu branch FE mới nhất trước khi mở lại việc; ghi nhận đây là sai khác code/branch cần reconcile, không tự đổi UI contract trong lúc BE triển khai.
+
+
+## Chuẩn giao diện bắt buộc: Tuan6
+
+Nguồn chuẩn duy nhất là `D:\WORK\NAM4\3CDTH\Tuan6\Chuyen De Tong Hop 2` (`index.html`, `admin.html`, `css/base.css`, `css/storefront.css`, `css/admin.css`, `css/chatbot.css`). Blade phải giữ đúng thứ tự section, hệ lưới, chiều rộng, khoảng cách, màu nền/nút, font, hiệu ứng và responsive của mẫu; chỉ thay dữ liệu tĩnh bằng dữ liệu Laravel. Dùng đúng class/id hiện có trong mẫu, không tự tạo bộ giao diện thay thế. Các link có thể điều hướng qua route MVC riêng, không chuyển ứng dụng thành SPA.
+
+Tối ưu tải mà không đổi diện mạo: dùng entrypoint CSS/JS theo storefront/admin; chỉ nạp CSS thương mại ở trang cart/checkout/account/order/return; chỉ nạp module JS khi trang có phần tử tương ứng; ảnh dưới màn hình dùng `loading="lazy"`, ảnh hero dùng `fetchpriority="high"` và `decoding="async"`; không trì hoãn font/ảnh LCP theo cách làm thay đổi bố cục. Bootstrap và Font Awesome giữ cùng phiên bản giữa hai layout.

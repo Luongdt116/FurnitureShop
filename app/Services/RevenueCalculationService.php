@@ -201,6 +201,23 @@ class RevenueCalculationService
             ->get();
     }
 
+
+    /** Products sold on delivered, paid orders only. */
+    public function getTopSellingProducts(int $limit = 5): Collection
+    {
+        return Product::query()
+            ->active()
+            ->with(['category:id,name', 'primaryImage:id,product_id,path'])
+            ->withSum(['orderItems as delivered_quantity' => fn ($query) => $query->whereHas(
+                'order', fn ($orders) => $orders->where('status', 'delivered')->where('payment_status', 'paid')
+            )], 'quantity')
+            ->withAvg('reviews as average_rating', 'rating')
+            ->withCount('reviews')
+            ->orderByDesc('delivered_quantity')
+            ->take($limit)
+            ->get();
+    }
+
     public function getLowStockProducts(int $threshold = 5, int $limit = 5): Collection
     {
         return Product::query()
