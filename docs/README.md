@@ -25,7 +25,7 @@ Thư mục này sắp xếp tài liệu theo vòng đời dự án và tách tà
 
 ## Quy ước
 
-- Giữ bản prompt có version; không ghi đè bản cũ nếu nhóm cần lưu lịch sử.
+- Dùng một prompt có version làm nguồn giao việc hiện hành; lịch sử thay đổi có trong Git. Nếu lưu bản cũ, đánh dấu archive rõ ràng và không giao việc từ bản đó.
 - Thay đổi route chung phải cập nhật route contract và giao TV1 ghép vào `routes/web.php`.
 - Tài liệu đã lỗi thời phải chuyển vào `00-project-init/legacy/` và ghi rõ tài liệu thay thế.
 - Chỉ tạo thư mục tính năng khi có tài liệu thật; không tạo sẵn các nhóm tính năng chưa thuộc FurnitureShop.

@@ -10,7 +10,7 @@ Cập nhật: 26/11/2026
 | 2. Đơn hàng khách | Đã triển khai | Danh sách/chi tiết đơn, snapshot sản phẩm và giá, địa chỉ, payment, lịch sử, tracking, hủy có lý do và thời hạn thanh toán. Timeout xử lý bằng scheduler và `CancellationService`. |
 | 3. Đổi trả, hoàn tiền, đánh giá | Đã triển khai | Có thể tạo nhiều yêu cầu trên một đơn; kiểm tra quyền sở hữu và số lượng; hỗ trợ lý do, ảnh bằng chứng, trạng thái/phản hồi admin; đánh giá gắn với đơn đã giao. `refund_amount` được yêu cầu khi hoàn tất loại refund. |
 | 4. Admin đơn hàng và người dùng | Đã triển khai | Có lọc/tìm kiếm/phân trang, chi tiết đơn, payment, trạng thái, tracking, lịch sử; quản lý role/trạng thái người dùng với middleware admin. |
-| 5. Chatbot | Đã triển khai cơ bản | Tích hợp widget Web Component/Shadow DOM, webhook cùng domain, truy vấn sản phẩm thật và lưu thẻ gợi ý. Vite build và migration đã chạy; còn kiểm tra giao diện/luồng end-to-end. Không cấu hình AI provider. |
+| 5. Chatbot (trạng thái trước delta 09/12) | Đã triển khai cơ bản | Widget Web Component/Shadow DOM, webhook, rule-based lookup và lưu cards đã có. Chưa có form nhu cầu và Gemini API; đây là follow-up mới theo `PROMPT_BE_FURNITURESHOP_V3.docx`. |
 
 ## Tồn kho đổi trả
 
@@ -28,3 +28,8 @@ Cập nhật: 26/11/2026
 - Hoàn tiền hiện được ghi nhận bằng trạng thái và `refund_amount`; chưa tích hợp lệnh hoàn tiền qua cổng thanh toán.
 - Chatbot dùng dữ liệu catalog và policy đang có; chính sách vận chuyển trong nội dung hiện tại chưa thống nhất về ngưỡng miễn phí nên chatbot nói rõ điểm chưa nhất quán thay vì tự chọn một điều kiện.
 - Migration `2026_11_26_000003_add_metadata_to_chat_messages` đã chạy thành công; route `chat.webhook` đã đăng ký và Blade templates đã biên dịch thành công.
+
+
+## Delta cuối kỳ 2026-12-09
+
+TV3 nhận thêm form tư vấn trong chat widget và Gemini server-side. Cần cập nhật route contract, FE progress, Unit/API tests bằng `Http::fake()` và không ghi hoàn thành trước khi kiểm tra lỗi provider/fallback/product IDs.

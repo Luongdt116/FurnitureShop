@@ -90,10 +90,40 @@ New actions should follow the current English route path style and preserve exis
 - Returns/reviews use existing `return_requests`, `return_request_items`, and `reviews`. Keep multiple requests per order; do not add a unique constraint on `return_requests.order_id`. Active return quantities reserve the remaining purchased quantity until rejected/cancelled. Stock is unchanged on request, approval, receipt, and inspection. After inspection passes, the `inspected` → `completed` transition calls `App\Services\ReturnInventoryService::restockInspectedReturn()` inside the same database transaction; it adds accepted quantities to product stock and records an `in` / `return_restocked` movement. The unique `product_stock_movements.return_request_item_id` key makes retries idempotent while preserving the existing order-item movement unique key.
 - Admin order transitions are `preparing` → `awaiting_shipment` → `shipping` → `delivered`; cancellation is a separate `CancellationService` operation. `delivered` and `cancelled` are terminal. Return request transitions are `requested` → `approved` → `received` → `inspected` → `completed`, with rejection allowed before completion.
 - Review validation requires the same authenticated user, delivered order, product, and order item to be linked.
-- `POST /chat/webhook` is handled by `ChatController` and `ChatbotService`. It reads active products and stock from the database, creates product detail URLs with `route('product.detail', ..., false)`, and never uses the echo mock as a real responder. The current implementation has no AI provider and does not claim to use one. Conversations/messages use the existing tables; additive migration `2026_11_26_000003_add_metadata_to_chat_messages` stores product cards and suggested questions as JSON metadata. The widget also persists messages/cards and its stable conversation ID in localStorage. Product links/images are accepted only when same-origin.
+- `POST /chat/webhook` is handled by `ChatController` and `ChatbotService`. It reads active products and stock from the database, creates product detail URLs with `route('product.detail', ..., false)`, and never uses the echo mock as a real responder. Current code is rule-based and has no AI provider; the 2026-12-09 target change requires Gemini server-side before the chatbot task is marked complete. Conversations/messages use the existing tables; additive migration `2026_11_26_000003_add_metadata_to_chat_messages` stores product cards and suggested questions as JSON metadata. The widget also persists messages/cards and its stable conversation ID in localStorage. Product links/images are accepted only when same-origin.
 - `orders.payment_expires_at` is the authoritative payment deadline used by checkout, callbacks, and the expiry command. New online `Payment` records mirror that timestamp in `payments.payment_expires_at` for payment-level display/integration. The UI never cancels expired payments itself.
 - Migration `2026_11_25_000002_add_payment_expiry_and_system_cancellation` adds the order-level deadline and system cancellation actor. Migration `2026_11_26_000001_add_payment_expiry_and_system_cancellation_actor` adds the payment-level mirror and backfills existing pending online payments from their creation time; it retains a redundant `cancelled_by` enum alteration for migration compatibility.
 
 ## Handoff status
 
 The shared storefront/admin layouts, design tokens, sidebar, common Blade components, and baseline route names are present in the project. The customer order/return/review and admin order/user routes use the agreed route names. Completed returns restock through `ReturnInventoryService` after inspection; cancellation restocking is handled idempotently by `CancellationService`.
+
+
+## Gemini chatbot form request/response contract (2026-12-09)
+
+The widget submits to the existing `POST /chat/webhook`; TV3 owns the request change and sends the updated contract to TV1 before changing route registration. Keep CSRF, throttle and same-origin behavior.
+
+```json
+{
+  "sessionId": "UUID",
+  "message": "Tìm thêm lựa chọn màu sáng",
+  "context": { "url": "/catalog" },
+  "preferences": {
+    "room_type": "living_room",
+    "product_type": "sofa",
+    "budget_min": 5000000,
+    "budget_max": 20000000,
+    "material": "gỗ tự nhiên",
+    "color": "nâu",
+    "style": "hiện đại",
+    "dimensions": "phòng nhỏ",
+    "notes": "dễ vệ sinh"
+  }
+}
+```
+
+`message` may be omitted/empty only when `preferences` contains a valid product request. Validate budget ordering, field sizes and allowed values. Gemini receives only a bounded candidate list queried from active products; output must be parsed as JSON containing response text, candidate IDs and optional suggested questions. The server drops IDs outside the candidate list and creates product cards (`id`, `name`, `imageUrl`, `price`, `compareAtPrice`, `slug`, same-origin `url`, safe attributes) from current DB data. Gemini must never be trusted for price, stock, image or URL. Use Laravel `Http::fake()` in CI and never expose the API key to the widget.
+
+### Gemini credentials and request setup
+
+Store `GEMINI_API_KEY`, configurable `GEMINI_MODEL`, `GEMINI_BASE_URL` (default `https://generativelanguage.googleapis.com/v1beta`) and bounded token/timeout settings in Laravel config via `config/services.php`. Local secrets belong only in ignored `.env`; `.env.example` has empty placeholders. Production reads the key from Secret Manager. Call `POST {base_url}/models/{model}:generateContent` server-side with `x-goog-api-key`; do not use this key as a customer Bearer token. The browser sends only the app's existing session/CSRF credentials to `/chat/webhook`. The team must verify the selected model, API enablement, project quota/rate limits and billing before enabling the feature. Never log the key, raw prompt, PII or conversation text; log only safe status/latency/error codes and token usage metadata when available.

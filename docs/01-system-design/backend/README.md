@@ -42,20 +42,21 @@ Sau mỗi mục TASK hoàn tất, cập nhật đúng phase README dưới `docs
 | TV1-4 dashboard/report/CSV | `phase-06-admin/` |
 | TV1-5 routes/newsletter | `phase-01-foundation/` |
 | TV1-6 admin catalog/coupon | `phase-03-catalog-inventory/`, `phase-06-admin/` |
-| TV1-7 kiểm thử | `phase-08-verification/` |
+| TV1-7 Unit/API/Feature kiểm thử | `phase-08-verification/`, `docs/04-testing/` |
+| TV1-8 CI/CD + Google Cloud deploy readiness | `phase-08-verification/`, `docs/05-deployment/` |
 | TV2-1 Enum/schema | `phase-01-foundation/` |
 | TV2-2 cart/coupon | `phase-04-cart-checkout-payment/` |
 | TV2-3 checkout | `phase-04-cart-checkout-payment/` |
 | TV2-4 payment/timeout/cancel/stock | `phase-04-cart-checkout-payment/` |
 | TV2-5 auth/account/address | `phase-02-auth-account/` |
 | TV2-6 dữ liệu checkout/payment | `phase-04-cart-checkout-payment/` |
-| TV2-7 kiểm thử | `phase-08-verification/` |
+| TV2-7 Unit/API/Feature tests + RBAC | `phase-02-auth-account/`, `phase-08-verification/`, `docs/04-testing/` |
 | TV3-1 evidence schema | `phase-05-orders-returns-reviews/` |
 | TV3-2 orders/guest lookup | `phase-05-orders-returns-reviews/` |
 | TV3-3 returns/refund/reviews | `phase-05-orders-returns-reviews/` |
 | TV3-4 admin orders/returns/users | `phase-06-admin/` |
 | TV3-5 chatbot | `phase-07-chatbot/` |
-| TV3-6 kiểm thử | `phase-08-verification/` |
+| TV3-6 Gemini chatbot + Unit/API/Feature tests + RBAC | `phase-05-orders-returns-reviews/`, `phase-06-admin/`, `phase-07-chatbot/`, `phase-08-verification/`, `docs/04-testing/` |
 
 ## Ghi nhận task để thành viên sau tiếp tục
 
@@ -69,3 +70,8 @@ Tracker tiến độ: `docs/features/team-integration/progress/progress-backend.
 - `docs/01-system-design/CHANGELOG.md` để thành viên sau biết thay đổi nào vừa được chốt.
 
 Nếu task không đổi contract thiết kế, ghi rõ “không đổi contract”; không bỏ qua cập nhật vì phase đã có tài liệu. Không ghi hoàn thành khi chỉ mới sửa code mà chưa có bằng chứng.
+
+
+## CI/CD, test evidence và production target
+
+TV1 sở hữu GitHub Actions CI và deploy-readiness; TV2/TV3 viết Unit/API/Feature tests cho module thuộc mình. Production target mặc định được ghi tại `docs/05-deployment/README.md`; local vẫn dùng Docker Compose. RBAC phải được kiểm chứng qua middleware/Policy/Gate và test quyền cho phép/từ chối, không chỉ ẩn controls ở giao diện.

@@ -24,7 +24,7 @@ Prompt FE đã được phân bổ tại `docs/03-frontend/phase-01-setup/`; cá
 | Dashboard, báo cáo và CSV | Cần đối chiếu hiện trạng | — | — | — |
 | Ghép routes, trang công khai và newsletter | Cần đối chiếu hiện trạng | — | — | — |
 | Admin sản phẩm, danh mục và coupons | Cần đối chiếu hiện trạng | — | — | — |
-| Feature tests và kiểm tra bàn giao | Cần đối chiếu hiện trạng | — | — | — |
+| Unit/API/Feature tests, CI/CD và Google Cloud deploy readiness | Cần đối chiếu hiện trạng | — | — | — |
 
 ## Thành viên 2 — Giỏ hàng, Checkout, Payment, Tài khoản và Kho
 
@@ -36,7 +36,7 @@ Prompt FE đã được phân bổ tại `docs/03-frontend/phase-01-setup/`; cá
 | Thanh toán, timeout, CancellationService và StockService | Cần đối chiếu hiện trạng | — | — | — |
 | Auth, hồ sơ, mật khẩu và địa chỉ | Cần đối chiếu hiện trạng | — | — | — |
 | Cấp dữ liệu cho Checkout và Payment | Cần đối chiếu hiện trạng | — | — | — |
-| Feature tests và kiểm tra bàn giao | Cần đối chiếu hiện trạng | — | — | — |
+| Unit/API/Feature tests, RBAC và CI contract | Cần đối chiếu hiện trạng | — | — | — |
 
 ## Thành viên 3 — Đơn hàng, Returns, Reviews, Chatbot và Admin
 
@@ -46,5 +46,10 @@ Prompt FE đã được phân bổ tại `docs/03-frontend/phase-01-setup/`; cá
 | Đơn khách và tra cứu vãng lai | Cần đối chiếu hiện trạng | — | — | — |
 | Đổi trả, hoàn tiền và đánh giá | Cần đối chiếu hiện trạng | — | — | — |
 | Admin đơn hàng, đổi trả và người dùng | Cần đối chiếu hiện trạng | — | — | — |
-| Chatbot FurnitureShop | Cần đối chiếu hiện trạng | — | — | — |
-| Feature tests, EXPLAIN và kiểm tra bàn giao | Cần đối chiếu hiện trạng | — | — | — |
+| Chatbot form nhu cầu + Gemini API | Cần đối chiếu hiện trạng | UI form mới; provider server-side; test bằng Http::fake | — | — |
+| Unit/API/Feature tests, RBAC, EXPLAIN và kiểm tra bàn giao | Cần đối chiếu hiện trạng | — | — | — |
+
+
+## Bổ sung cho báo cáo cuối kỳ (09/12/2026)
+
+Đối chiếu hướng dẫn CI/CD, Unit Test, API Test và RBAC trên LMS. TV1 phụ trách workflow CI/CD/deploy-readiness; mỗi TV viết và ghi bằng chứng tests cho module riêng. Chatbot của TV3 được cập nhật từ rule-based/free text sang form nhu cầu + Gemini server-side; chưa đánh dấu xong cho đến khi có kiểm chứng API/Widget và fallback.

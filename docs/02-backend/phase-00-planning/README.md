@@ -12,6 +12,8 @@ Mọi thành viên đọc trước:
 - `docs/03-frontend/progress-frontend.md` — tiến độ/handoff FE và các follow-up.
 - `docs/features/team-integration/route-contracts/README.md` — quy tắc khai báo route; kiểm tra thêm hợp đồng theo thành viên bên dưới.
 - `docs/02-backend/README.md` và `docs/features/team-integration/progress/progress-backend.md` — phase/task mapping và trạng thái việc đã bàn giao.
+- `docs/04-testing/README.md` và `docs/05-deployment/README.md` — unit/API/feature test, CI/CD và kế hoạch Google Cloud.
+- Các tài liệu trên LMS: “Hướng dẫn triển khai CI/CD”, “Hướng dẫn kiểm thử Unit test”, “Hướng dẫn kiểm thử API”, “Hướng dẫn thiết kế phân quyền RBAC”; ghi lại phần đã áp dụng trong phase record.
 - `database/migrations/`, Models, Controllers, Services và Blade hiện có — nguồn sự thật của schema/code. Không dùng SQL cũ để dựng lại DB.
 
 ### TV1 — nền tảng, storefront, báo cáo, admin catalog
@@ -22,6 +24,7 @@ Mọi thành viên đọc trước:
 - `docs/02-backend/phase-03-catalog-inventory/README.md`
 - `docs/02-backend/phase-06-admin/README.md`
 - `docs/02-backend/phase-08-verification/README.md`
+- `docs/04-testing/README.md` và `docs/05-deployment/README.md`
 - `docs/features/team-integration/route-contracts/route-contract-member-1.md` và `member-2-route-contract.md` để ghép route thống nhất, không khai báo trùng. TV1 là chủ sở hữu duy nhất của `routes/web.php`.
 
 ### TV2 — giỏ hàng, checkout, thanh toán, auth/account, stock
@@ -32,6 +35,7 @@ Mọi thành viên đọc trước:
 - `docs/02-backend/phase-02-auth-account/README.md`
 - `docs/02-backend/phase-04-cart-checkout-payment/README.md`
 - `docs/02-backend/phase-08-verification/README.md`
+- `docs/04-testing/README.md`
 - `docs/features/team-integration/route-contracts/member-2-route-contract.md` để gửi route contract cho TV1; TV2 không tự sửa `routes/web.php`.
 
 ### TV3 — orders, returns, reviews, chatbot, admin orders
@@ -43,6 +47,7 @@ Mọi thành viên đọc trước:
 - `docs/02-backend/phase-06-admin/README.md`
 - `docs/02-backend/phase-07-chatbot/README.md`
 - `docs/02-backend/phase-08-verification/README.md`
+- `docs/04-testing/README.md`
 - `docs/features/team-integration/route-contracts/route-contract-member-1.md` (hợp đồng orders/returns/admin/chat) và `member-2-route-contract.md` (hợp đồng checkout/các phụ thuộc TV2).
 
 Tuan6 là nguồn tham khảo giao diện ngoài repo, không phải tài liệu bắt buộc để máy khác chạy. Dùng bản sao tại `D:\WORK\NAM4\3CDTH\Tuan6\Chuyen De Tong Hop 2` chỉ khi máy thành viên có thư mục đó. Khi không có, các tài liệu `docs/01-system-design/frontend/README.md`, `docs/03-frontend/progress-frontend.md` và View/CSS/JS hiện có trong repo là nguồn chuẩn; không được dựa vào đường dẫn máy của TV3.

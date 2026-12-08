@@ -37,7 +37,7 @@ Browser → Route → Middleware → FormRequest/Policy → Controller → Servi
 | 03 Cart/Checkout/Account | `resources/views/storefront/{cart,checkout,account}.blade.php`, `resources/views/storefront/auth/*.blade.php`, `resources/views/layouts/partials/cart-drawer.blade.php` | Controllers `CartController`, `CheckoutController`, `AccountController`, `PasswordResetController` | Form → route → validation/ownership → service/model → redirect/flash; server là nguồn giá và trạng thái. |
 | 04 Orders/Returns/Reviews | `resources/views/storefront/orders/{index,show}.blade.php`, `resources/views/storefront/returns/{index,show}.blade.php`; review form nằm trong `orders/show` và `product-detail` | Controllers `OrderController`, `OrderCancellationController`, `ReturnRequestController`, `ReviewController` | Controller cấp quyền hành động/quantities; FormRequest/Policy/Service xử lý ghi; Blade chỉ render trạng thái. |
 | 05 Admin | `resources/views/admin/dashboard.blade.php`, `admin/reports/revenue.blade.php`, `admin/orders/index.blade.php`, `admin/orders/show.blade.php`, `admin/users/index.blade.php`, `admin/placeholder.blade.php` | `app/Http/Controllers/Admin/DashboardController.php`, `ReportController.php`, `OrderController.php`, `UserController.php`; catalog controllers khi hoàn thiện | Middleware admin → validate/authorize → controller/service → Blade; admin không sửa stock trực tiếp. |
-| 06 Chatbot | `resources/views/components/chatbot.blade.php`, `resources/js/chatbot/**/*`, `resources/css/chatbot.css` | `app/Http/Controllers/ChatController.php`, `app/Services/ChatbotService.php` trả webhook JSON | Widget gửi request và render an toàn; DB/provider quyết định nội dung/sản phẩm, widget không bịa dữ liệu. |
+| 06 Chatbot | `resources/views/components/chatbot.blade.php`, `resources/js/chatbot/**/*`, `resources/css/chatbot.css` | `ChatController`, `ChatbotService`, `GeminiClient` trả webhook JSON | Delta mới: form nhu cầu trong widget; backend/Gemini đề xuất candidate IDs, server dựng product cards/links từ DB. Giữ shell/theme/Shadow DOM, không redesign phần khác. |
 | 07 Acceptance | Browser flows qua các View ở trên | Route/controller thật của từng phase | Kiểm tra response và tương tác thực tế; ghi ngày, route, vai trò và bằng chứng vào tracker. |
 
 ## Các URL/contract FE cần giữ ổn định
@@ -46,7 +46,7 @@ Browser → Route → Middleware → FormRequest/Policy → Controller → Servi
 - Cart/checkout/account: `/cart`, `/checkout`, `/account/profile`, `/account/addresses`.
 - Orders: `/orders`, `/orders/{order}`, `/orders/{order}/returns`, `/orders-lookup`.
 - Admin: `/admin/*`; phân quyền từ middleware/database, không role-switch phía client.
-- Chat webhook: `POST /chat/webhook`; trả `response` và optional `products`, `suggestedQuestions`. URL thẻ do backend tạo và phải cùng origin.
+- Chat webhook: `POST /chat/webhook`; request có `sessionId`, `message` tùy chọn, `context.url` same-origin và `preferences` (room_type, product_type, budget_min/max, material, color, style, dimensions, notes). Response giữ `response`, `products[]` và `suggestedQuestions[]`; URL thẻ do backend tạo từ DB và phải cùng origin. Widget form là thay đổi mới, được phép trong shell chatbot để khớp yêu cầu báo cáo cuối kỳ.
 - Form mutation dùng Laravel route, `@csrf`, server validation và PRG; lỗi trả lại input an toàn, không giữ mật khẩu.
 
 ## Cách cập nhật thiết kế trong khi làm Backend
@@ -66,3 +66,8 @@ Tuan6 là mẫu high-fidelity ngoài repository. Chỉ mở `index.html`, `admin
 - Checkout: `idempotency_key`, `recipient_name`, `phone`, `province`, `district`, `ward`, `address_line`, `note`, `payment_method`; Chỉ chấp nhận `cod` và `online_demo` trong hợp đồng hiện tại. Dữ liệu tài khoản có thể điền sẵn; không yêu cầu `address_id` nếu không bổ sung điều khiển tương ứng và được nhóm thống nhất.
 - Đổi trả: một ảnh tùy chọn `evidence` (JPEG/PNG/WebP), giới hạn server 4 MB. Bố cục không đổi khi chỉnh hợp đồng field.
 - Đánh giá: `comment` tối đa 1.000 ký tự cả ở giao diện và backend.
+
+
+## Chatbot Gemini form contract (delta 2026-12-09)
+
+Chat widget cần một form gọn để nhập nhu cầu sản phẩm; tối thiểu có loại phòng/loại sản phẩm và khoảng ngân sách, thêm các tiêu chí tùy chọn chất liệu/màu/phong cách/kích thước/ghi chú. Tôn trọng layout, màu, font, hiệu ứng và responsive của widget hiện tại. Server gọi Gemini; browser không nhận API key. Giá/tồn kho/ảnh/URL trong cards luôn được server dựng lại từ product DB. Chi tiết payload và response nằm trong `docs/features/team-integration/route-contracts/route-contract-member-1.md`.

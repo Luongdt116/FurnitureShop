@@ -18,3 +18,15 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 - Khớp đổi trả với một ảnh `evidence`, tối đa 4 MB; ảnh mới phải lưu private, giữ tương thích dữ liệu legacy. Đánh giá giới hạn 1.000 ký tự ở Blade và Controller.
 - Khóa PHPUnit về MySQL `furniture_test`; `Tests\TestCase` kiểm tra connection và hậu tố `_test` trước khi boot Laravel, ngăn migration nhầm database dev.
 - Checkout chỉ chấp nhận `cod`/`online_demo`, bắt buộc idempotency key UUID; giao TV2 thay phép tính tiền float hiện có bằng decimal chính xác trước nghiệm thu.
+
+
+## 2026-12-09 — Bổ sung yêu cầu báo cáo cuối kỳ
+
+- Prompt BE V3 được bổ sung CI/CD, Unit/API/Feature tests, RBAC và yêu cầu ghi bằng chứng quy trình theo hướng dẫn LMS. TV1 sở hữu GitHub Actions CI/CD/deploy readiness; TV2/TV3 viết test và policy checks trong phạm vi module.
+- Chốt phương án triển khai mặc định Google Cloud: Cloud Run, Cloud SQL, Artifact Registry, Secret Manager và Cloud Storage; local vẫn chạy Docker Compose. Chưa tạo tài nguyên cloud hay deploy khi chưa có quyền/ngân sách.
+- Chuyển yêu cầu chatbot đích sang form nhập nhu cầu sản phẩm + Gemini server-side; backend chỉ đưa ra thẻ sản phẩm được kiểm chứng từ catalog DB. Form chatbot là delta FE riêng, giữ nguyên shell/theme website.
+- Kiểm thử CI không gọi Gemini thật; dùng Http::fake. Các secret không commit, Cloud Run uploads phải lưu bền vững ngoài filesystem container.
+
+## 2026-12-09 — Bổ sung hướng dẫn cấu hình Gemini chatbot
+
+- Nêu cách tạo key trong Google AI Studio, cấu hình `.env`/`config/services.php`/Secret Manager, endpoint `generateContent`, header `x-goog-api-key`, giới hạn token/quota và xử lý lỗi. Làm rõ Gemini API key khác với CSRF/session token của khách và không bao giờ đi tới browser/log/Git.

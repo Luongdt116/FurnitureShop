@@ -1,5 +1,11 @@
 # Chatbot FurnitureShop
 
-Hợp đồng triển khai đầy đủ hiện nằm ở mục Chatbot trong `../../../02-backend/phase-00-planning/PROMPT_BE_FURNITURESHOP_V3.docx`. Tài liệu này là điểm vào cho các thiết kế riêng sau này về webhook, product cards, Shadow DOM và khôi phục lịch sử.
+Hợp đồng hiện hành nằm ở mục Chatbot trong `../../../02-backend/phase-00-planning/PROMPT_BE_FURNITURESHOP_V3.docx` và `../../../02-backend/phase-07-chatbot/README.md`.
 
-Widget được tích hợp trong `resources/js/chatbot/`; backend nằm ở `app/Http/Controllers/ChatController.php` và `app/Services/ChatbotService.php`. Trước khi đổi response, đối chiếu kiểu dữ liệu ở widget, route `chat.webhook` và `chat_messages.metadata`.
+## Current state vs. target
+
+Code hiện tại trong `resources/js/chatbot/` và `app/Services/ChatbotService.php` là widget có product cards và logic rule-based; chưa gọi Gemini và chưa có form nhu cầu sản phẩm. Đây là trạng thái hiện tại, không phải đích bàn giao.
+
+Đích bàn giao là form tư vấn trong widget (phòng, loại sản phẩm, ngân sách, chất liệu, màu, phong cách, kích thước, ghi chú) gửi đến `POST /chat/webhook`. Laravel xác thực payload, tìm candidate products active từ DB, gọi Gemini server-side và chỉ nhận candidate IDs/response. Server dựng product cards và link `product.detail` từ dữ liệu DB; người dùng bấm “Xem chi tiết” để mở sản phẩm phù hợp. Chatbot chỉ tư vấn sản phẩm/chính sách FurnitureShop, không trả lời ngày giờ hay câu ngoài phạm vi.
+
+API key chỉ ở server và Google Secret Manager khi deploy. Unit tests/API tests dùng `Http::fake()`, không gọi Gemini thật trong CI. Giữ response schema đồng bộ giữa route contract, `ChatController`, `ChatbotService` và TypeScript types; dùng `chat_messages.metadata` hiện có, không tạo migration trùng.
