@@ -9,9 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SyncCartSessionSnapshot
 {
-    public function __construct(private readonly CartService $cartService)
-    {
-    }
+    public function __construct(private readonly CartService $cartService) {}
 
     public function handle(Request $request, Closure $next): Response
     {

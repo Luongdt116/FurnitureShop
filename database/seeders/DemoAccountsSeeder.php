@@ -12,7 +12,7 @@ class DemoAccountsSeeder extends Seeder
     {
         $legacyCustomer = User::query()->where('email', 'customer@auraliving.vn')->first();
         $newCustomerExists = User::query()->where('email', 'customer@gmail.com')->exists();
-        if ($legacyCustomer && !$newCustomerExists) {
+        if ($legacyCustomer && ! $newCustomerExists) {
             $legacyCustomer->email = 'customer@gmail.com';
             $legacyCustomer->save();
         }

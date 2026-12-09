@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\StorefrontCatalogService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\LazyLoadingViolationException;
@@ -22,7 +23,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(StorefrontCatalogService::class);
     }
 
     /**
@@ -33,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useBootstrapFive();
 
         View::share('errors', new ViewErrorBag);
+        View::composer(
+            ['layouts.partials.storefront-header', 'layouts.partials.storefront-footer'],
+            static function ($view): void {
+                $view->with('navigationCategories', app(StorefrontCatalogService::class)->getNavigationCategories());
+            }
+        );
 
         if ($this->app->isProduction() || str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');

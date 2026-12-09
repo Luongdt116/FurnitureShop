@@ -93,8 +93,8 @@ class RevenueCalculationService
 
             $trend[] = [
                 'month_key' => $targetMonth->format('Y-m'),
-                'label' => 'T' . $targetMonth->format('m'),
-                'full_label' => 'Tháng ' . $targetMonth->format('m/Y'),
+                'label' => 'T'.$targetMonth->format('m'),
+                'full_label' => 'Tháng '.$targetMonth->format('m/Y'),
                 'gross_revenue' => $metrics['gross_revenue'],
                 'refunds' => $metrics['total_refunds'],
                 'net_revenue' => $metrics['net_revenue'],
@@ -201,7 +201,6 @@ class RevenueCalculationService
             ->get();
     }
 
-
     /** Products sold on delivered, paid orders only. */
     public function getTopSellingProducts(int $limit = 5): Collection
     {
@@ -257,7 +256,7 @@ class RevenueCalculationService
     {
         $start = $startDate?->copy()->startOfDay()->toDateTimeString();
         $end = $endDate?->copy()->endOfDay()->toDateTimeString();
-        $cacheKey = ($start ?? '*') . '|' . ($end ?? '*');
+        $cacheKey = ($start ?? '*').'|'.($end ?? '*');
         $needsItems = in_array('items.product.category', $extraRelations, true);
 
         if (isset($this->ordersCache[$cacheKey])

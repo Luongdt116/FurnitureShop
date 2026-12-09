@@ -52,7 +52,7 @@ class ReportController extends Controller
         $kpi = $this->revenueService->getSummaryMetrics($startDate, $endDate);
         $reconciliationList = $this->revenueService->getOrderReconciliationList($startDate, $endDate, paginate: false);
 
-        $fileName = 'Bao_Cao_Doanh_Thu_AURA_' . ($period ?? 'all') . '_' . date('Ymd_His') . '.csv';
+        $fileName = 'Bao_Cao_Doanh_Thu_AURA_'.($period ?? 'all').'_'.date('Ymd_His').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -64,25 +64,25 @@ class ReportController extends Controller
 
         $callback = function () use ($kpi, $reconciliationList, $startDate, $endDate, $period) {
             $handle = fopen('php://output', 'w');
-            
+
             // UTF-8 BOM for Microsoft Excel compatibility with Vietnamese characters
-            fputs($handle, "\xEF\xBB\xBF");
+            fwrite($handle, "\xEF\xBB\xBF");
 
             // Header summary
             fputcsv($handle, ['BÁO CÁO DOANH THU KẾ TOÁN THUẦN TÚY - AURA LIVING']);
             fputcsv($handle, ['Thời gian xuất báo cáo:', date('d/m/Y H:i:s')]);
             fputcsv($handle, ['Kỳ kế toán:', $period]);
-            fputcsv($handle, ['Khoảng thời gian:', ($startDate ? $startDate->format('d/m/Y') : 'Toàn bộ') . ' - ' . ($endDate ? $endDate->format('d/m/Y') : 'Hiện tại')]);
+            fputcsv($handle, ['Khoảng thời gian:', ($startDate ? $startDate->format('d/m/Y') : 'Toàn bộ').' - '.($endDate ? $endDate->format('d/m/Y') : 'Hiện tại')]);
             fputcsv($handle, []);
 
             // Financial KPIs
             fputcsv($handle, ['CHỈ TIÊU KẾ TOÁN', 'GIÁ TRỊ (VNĐ)']);
-            fputcsv($handle, ['Doanh thu gộp (Gross Revenue - Delivered & Paid):', number_format($kpi['gross_revenue'], 0, ',', '.') . '₫']);
-            fputcsv($handle, ['Tổng tiền hoàn trả đổi trả (Refund Deductions):', '-' . number_format($kpi['total_refunds'], 0, ',', '.') . '₫']);
-            fputcsv($handle, ['DOANH THU THUẦN KẾ TOÁN (Net Accounting Revenue):', number_format($kpi['net_revenue'], 0, ',', '.') . '₫']);
-            fputcsv($handle, ['Chi phí giảm giá khuyến mãi (Vouchers):', number_format($kpi['voucher_discount_total'], 0, ',', '.') . '₫']);
-            fputcsv($handle, ['Giá trị đơn hàng trung bình (AOV):', number_format($kpi['aov'], 0, ',', '.') . '₫']);
-            fputcsv($handle, ['Tỷ lệ hoàn trả (Return Rate):', $kpi['return_rate'] . '%']);
+            fputcsv($handle, ['Doanh thu gộp (Gross Revenue - Delivered & Paid):', number_format($kpi['gross_revenue'], 0, ',', '.').'₫']);
+            fputcsv($handle, ['Tổng tiền hoàn trả đổi trả (Refund Deductions):', '-'.number_format($kpi['total_refunds'], 0, ',', '.').'₫']);
+            fputcsv($handle, ['DOANH THU THUẦN KẾ TOÁN (Net Accounting Revenue):', number_format($kpi['net_revenue'], 0, ',', '.').'₫']);
+            fputcsv($handle, ['Chi phí giảm giá khuyến mãi (Vouchers):', number_format($kpi['voucher_discount_total'], 0, ',', '.').'₫']);
+            fputcsv($handle, ['Giá trị đơn hàng trung bình (AOV):', number_format($kpi['aov'], 0, ',', '.').'₫']);
+            fputcsv($handle, ['Tỷ lệ hoàn trả (Return Rate):', $kpi['return_rate'].'%']);
             fputcsv($handle, ['Số đơn hoàn thành:', $kpi['delivered_orders_count']]);
             fputcsv($handle, []);
 

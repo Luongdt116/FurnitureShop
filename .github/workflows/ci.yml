@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - Nhu_Kien
+      - Duc_Luong
+      - Phan_Kiet
+      - 'feature/**'
+      - 'fix/**'
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: PHP 8.3, Pint, Vite & MySQL Tests
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: furniture_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: furniture_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, mysql, pdo_mysql, bcmath, zip, gd, exif, pcntl
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Validate composer.json
+        run: composer validate --no-check-publish
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Prepare application environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Check code style with Laravel Pint
+        run: |
+          ./vendor/bin/pint --test \
+            app/Http/Controllers/StorefrontController.php \
+            app/Http/Controllers/Admin/DashboardController.php \
+            app/Http/Controllers/Admin/ReportController.php \
+            app/Http/Middleware \
+            app/Http/Requests \
+            app/Models/Category.php \
+            app/Models/Coupon.php \
+            app/Models/Product.php \
+            app/Models/ProductImage.php \
+            app/Providers \
+            app/Services/RevenueCalculationService.php \
+            app/Services/StorefrontCatalogService.php \
+            app/Support \
+            bootstrap/app.php \
+            bootstrap/providers.php \
+            config \
+            database/factories \
+            database/seeders \
+            routes \
+            tests
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            CHANGED_PHP=$(git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" -- '*.php' | grep -v '^database/migrations/2026_11_' || true)
+            if [ -n "$CHANGED_PHP" ]; then
+              ./vendor/bin/pint --test $CHANGED_PHP
+            fi
+          fi
+
+      - name: Install NPM dependencies & build Vite assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Run MySQL test migrations
+        run: php artisan migrate --force --ansi
+
+      - name: Execute Unit & Feature test suite
+        run: php artisan test --ansi

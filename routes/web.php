@@ -1,18 +1,20 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
-use App\Http\Controllers\AccountController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\OrderCancellationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PasswordResetController;
-use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReturnRequestController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\StorefrontController;
+use App\Models\User;
 use App\Services\CartService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,8 +40,8 @@ use Illuminate\Validation\ValidationException;
 
 Route::get('/', [StorefrontController::class, 'home'])->name('home');
 Route::get('/catalog', [StorefrontController::class, 'catalog'])->name('catalog.index');
-Route::get('/catalog/search', [StorefrontController::class, 'search'])->name('catalog.search');
-Route::get('/catalog/suggestions', [StorefrontController::class, 'searchSuggestions'])->name('catalog.suggestions');
+Route::get('/catalog/search', [StorefrontController::class, 'search'])->middleware('throttle:catalog-search')->name('catalog.search');
+Route::get('/catalog/suggestions', [StorefrontController::class, 'searchSuggestions'])->middleware('throttle:catalog-search')->name('catalog.suggestions');
 Route::get('/product/{slug}', [StorefrontController::class, 'productDetail'])->name('product.detail');
 Route::post('/chat/webhook', [ChatController::class, 'webhook'])->middleware('throttle:30,1')->name('chat.webhook');
 
@@ -79,9 +81,9 @@ Route::get('/return-policy', function () {
 // Newsletter subscription
 Route::post('/newsletter/subscribe', function (Request $request) {
     $request->validate(['email' => 'required|email']);
+
     return back()->with('success', 'Cảm ơn bạn đã đăng ký nhận bản tin AURA LIVING!');
 })->name('newsletter.subscribe');
-
 
 // =========================================================================
 // SECTION 2: AUTHENTICATION & ACCESS CONTROL (RBAC Ready)
@@ -142,7 +144,7 @@ Route::post('/register', function (Request $request) {
         'password' => 'required|min:8|confirmed',
     ]);
 
-    $user = \App\Models\User::create([
+    $user = User::create([
         'name' => $validated['name'],
         'email' => $validated['email'],
         'phone' => $validated['phone'],
@@ -176,6 +178,7 @@ Route::post('/logout', function (Request $request) {
     Auth::logout();
     $request->session()->invalidate();
     $request->session()->regenerateToken();
+
     return redirect()->route('home')->with('success', 'Đã đăng xuất tài khoản an toàn.');
 })->name('logout');
 
@@ -183,7 +186,6 @@ Route::get('/forgot-password', [PasswordResetController::class, 'showLinkRequest
 Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLinkEmail'])->name('password.email');
 Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
 Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name('password.update');
-
 
 // =========================================================================
 // SECTION 3: CART, CHECKOUT & TRANSACTIONS (Module 1 & Teammate 3)
@@ -207,20 +209,22 @@ Route::post('/cart/coupon/apply', function (Request $request) {
             'discount_percent' => 10,
             'description' => 'Ưu đãi thành viên mới - Giảm 10%',
         ]);
+
         return back()->with('success', 'Áp dụng mã ưu đãi AURA10 thành công! Đã giảm 10%.');
     }
+
     return back()->with('error', 'Mã ưu đãi không hợp lệ hoặc đã hết lượt sử dụng.');
 })->name('cart.coupon.apply');
 
 Route::post('/cart/coupon/remove', function () {
     session()->forget('applied_coupon');
+
     return back()->with('info', 'Đã gỡ bỏ mã ưu đãi khỏi giỏ hàng.');
 })->name('cart.coupon.remove');
 
 // Checkout Process
 Route::get('/checkout', [CheckoutController::class, 'index'])->middleware('auth')->name('checkout.index');
 Route::post('/checkout/process', [CheckoutController::class, 'store'])->middleware('auth')->name('checkout.process');
-
 
 // =========================================================================
 // SECTION 4: CUSTOMER PORTAL, REVIEWS & RETURNS (Teammate 3)
@@ -239,7 +243,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
-    Route::post('/orders/{id}/expire', [\App\Http\Controllers\OrderCancellationController::class, 'expireCustomer'])
+    Route::post('/orders/{id}/expire', [OrderCancellationController::class, 'expireCustomer'])
         ->whereNumber('id')->name('orders.expire');
     Route::get('/orders/{order}/returns', [ReturnRequestController::class, 'index'])->name('orders.returns.index');
     Route::post('/orders/{order}/returns', [ReturnRequestController::class, 'store'])->name('orders.returns.store');
@@ -251,7 +255,6 @@ Route::middleware(['auth', 'active'])->group(function () {
 Route::get('/orders-lookup', function () {
     return view('storefront.account', ['tab' => 'orders']);
 })->name('orders.lookup');
-
 
 // =========================================================================
 // SECTION 5: ADMIN PORTAL & REPORTS (Module 1, Teammate 2 & Teammate 3)
