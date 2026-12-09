@@ -8,9 +8,11 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\OrderCancellationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\ReturnRequestController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\StorefrontController;
@@ -46,44 +48,15 @@ Route::get('/product/{slug}', [StorefrontController::class, 'productDetail'])->n
 Route::post('/chat/webhook', [ChatController::class, 'webhook'])->middleware('throttle:30,1')->name('chat.webhook');
 
 // Storefront Informational Pages (About, Contact, Policies)
-Route::get('/about', function () {
-    return view('storefront.page', [
-        'title' => 'Câu Chuyện Thương Hiệu AURA LIVING',
-        'subtitle' => 'Kiến tạo phong cách sống Bắc Âu vượt thời gian',
-        'content' => 'AURA LIVING tự hào mang đến các bộ sưu tập nội thất tối giản, thanh lịch, kết hợp hoàn hảo giữa nét mộc mạc của gỗ sồi tự nhiên và công nghệ gia công chuẩn E1 châu Âu. Từng đường nét thiết kế đều được chăm chút tỉ mỉ nhằm tôn vinh sự ấm cúng trong mỗi không gian sống gia đình.',
-    ]);
-})->name('about');
-
-Route::get('/contact', function () {
-    return view('storefront.page', [
-        'title' => 'Liên Hệ & Trải Nghiệm Showroom',
-        'subtitle' => 'Đội ngũ tư vấn thiết kế nội thất luôn sẵn sàng lắng nghe bạn',
-        'content' => 'Showroom AURA LIVING: 720A Điện Biên Phủ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh.<br>Hotline: 1800 6868 (Miễn phí cước) &bull; Email: contact@auraliving.vn &bull; Giờ mở cửa: 08:30 - 21:00 hàng ngày.',
-    ]);
-})->name('contact');
-
-Route::get('/terms', function () {
-    return view('storefront.page', [
-        'title' => 'Điều Khoản Dịch Vụ & Sử Dụng',
-        'subtitle' => 'Quy định bảo vệ quyền lợi khách hàng và giao dịch minh bạch',
-        'content' => 'Khi mua sắm tại AURA LIVING, quý khách được đảm bảo quyền lợi đổi trả minh bạch trong 7 ngày, bảo hành kết cấu 5 năm cho các sản phẩm gỗ tự nhiên, và miễn phí vận chuyển tận căn hộ.',
-    ]);
-})->name('policy.terms');
-
-Route::get('/return-policy', function () {
-    return view('storefront.page', [
-        'title' => 'Chính Sách Đổi Trả & Bảo Hành Minh Bạch',
-        'subtitle' => 'Quy trình giải quyết nhanh chóng trong 7 ngày theo chuẩn kiểm định',
-        'content' => 'Áp dụng cho mọi sản phẩm phát hiện lỗi kỹ thuật gia công hoặc hư hỏng trong quá trình vận chuyển. Đổi hàng mới giữ nguyên quyền lợi bảo hành hoặc hoàn tiền 100% qua phương thức thanh toán ban đầu.',
-    ]);
-})->name('policy.returns');
+Route::get('/about', [PublicPageController::class, 'about'])->name('about');
+Route::get('/contact', [PublicPageController::class, 'contact'])->name('contact');
+Route::get('/terms', [PublicPageController::class, 'terms'])->name('policy.terms');
+Route::get('/return-policy', [PublicPageController::class, 'returns'])->name('policy.returns');
 
 // Newsletter subscription
-Route::post('/newsletter/subscribe', function (Request $request) {
-    $request->validate(['email' => 'required|email']);
-
-    return back()->with('success', 'Cảm ơn bạn đã đăng ký nhận bản tin AURA LIVING!');
-})->name('newsletter.subscribe');
+Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])
+    ->middleware('throttle:newsletter')
+    ->name('newsletter.subscribe');
 
 // =========================================================================
 // SECTION 2: AUTHENTICATION & ACCESS CONTROL (RBAC Ready)
@@ -260,16 +233,16 @@ Route::get('/orders-lookup', function () {
 // SECTION 5: ADMIN PORTAL & REPORTS (Module 1, Teammate 2 & Teammate 3)
 // =========================================================================
 
-Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'active', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     // 5.1 Admin Root Redirect
-    Route::get('/', function () {
-        return redirect()->route('admin.dashboard');
-    });
+    Route::get('/', [DashboardController::class, 'redirectRoot'])->name('index');
 
     // 5.2 Dashboard & Pure Accounting Reports (Module 1 - Done)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/reports/revenue', [ReportController::class, 'revenue'])->name('reports.revenue');
-    Route::get('/reports/revenue/export', [ReportController::class, 'exportRevenueCsv'])->name('reports.revenue.export');
+    Route::get('/reports/revenue/export', [ReportController::class, 'exportRevenueCsv'])
+        ->middleware('throttle:export')
+        ->name('reports.revenue.export');
 
     // 5.3 Products Management (Teammate 2 Slot)
     Route::get('/products', function () {

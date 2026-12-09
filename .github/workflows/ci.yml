@@ -83,6 +83,8 @@ jobs:
       - name: Check code style with Laravel Pint
         run: |
           ./vendor/bin/pint --test \
+            app/Http/Controllers/NewsletterController.php \
+            app/Http/Controllers/PublicPageController.php \
             app/Http/Controllers/StorefrontController.php \
             app/Http/Controllers/Admin/DashboardController.php \
             app/Http/Controllers/Admin/ReportController.php \
@@ -90,8 +92,10 @@ jobs:
             app/Http/Requests \
             app/Models/Category.php \
             app/Models/Coupon.php \
+            app/Models/NewsletterSubscriber.php \
             app/Models/Product.php \
             app/Models/ProductImage.php \
+            app/Policies \
             app/Providers \
             app/Services/RevenueCalculationService.php \
             app/Services/StorefrontCatalogService.php \

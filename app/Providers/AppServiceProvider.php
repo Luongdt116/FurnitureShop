@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Policies\RevenueReportPolicy;
 use App\Services\StorefrontCatalogService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,7 @@ use Illuminate\Database\LazyLoadingViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -63,6 +65,9 @@ class AppServiceProvider extends ServiceProvider
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
 
         DB::prohibitDestructiveCommands($this->app->isProduction());
+
+        Gate::define('reports.view', [RevenueReportPolicy::class, 'view']);
+        Gate::define('reports.export', [RevenueReportPolicy::class, 'export']);
 
         $this->configureRateLimiting();
     }

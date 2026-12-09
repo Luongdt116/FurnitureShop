@@ -43,3 +43,28 @@ Giữ nguyên scope/contract ở phần trên. Khi một task được mapping v
   - `docker exec furniture_app php artisan route:list`: **68 routes** hoạt động bình thường.
 - Còn thiếu hoặc blocker: Dockerfile production riêng cho Cloud Run sẽ đóng gói cùng workflow CI/CD ở TASK 8 để đồng bộ với pipeline build/deploy.
 - Bước tiếp theo / thành viên phụ thuộc: TV2 và TV3 có thể dùng ngay các named Rate Limiters, `CacheKeys`, `SqlLike`, `WhitelistsQueryParams` và `$this->assertMaxQueries(...)`; TV1 chuyển sang TASK 3 & TASK 5.
+
+## 2026-12-09 — TV1 / TASK 5: Ghép routes, trang công khai và newsletter — Đạt
+
+- File tạo mới:
+  - `database/migrations/2026_12_09_000002_create_newsletter_subscribers_table.php`
+  - `app/Models/NewsletterSubscriber.php`
+  - `app/Http/Requests/Storefront/SubscribeNewsletterRequest.php`
+  - `app/Http/Controllers/NewsletterController.php`
+  - `app/Http/Controllers/PublicPageController.php`
+  - `tests/Feature/Storefront/PublicPagesAndNewsletterTest.php`
+- File đã sửa:
+  - `routes/web.php` (chuyển toàn bộ Closure thuộc phạm vi TV1 `/about`, `/contact`, `/terms`, `/return-policy`, `/newsletter/subscribe`, `/admin` root sang `PublicPageController`, `NewsletterController`, `Admin\DashboardController@redirectRoot`; bổ sung middleware `active` cho nhóm `/admin` và `throttle:newsletter`, `throttle:export`; giữ nguyên route đang chạy của TV2/TV3)
+  - `resources/views/layouts/partials/storefront-footer.blade.php` (bổ sung trường honeypot ẩn `website` không đổi bố cục UI Freeze)
+  - `phpunit.xml` (đồng bộ `<server>` cùng `<env force="true">` để `$_SERVER['APP_ENV'] = 'testing'` luôn hiệu lực khi chạy `docker compose exec app php artisan test`)
+  - `.github/workflows/ci.yml` (thêm các file mới vào danh sách kiểm tra Pint)
+- Luồng MVC thực tế:
+  - `GET /about`, `/contact`, `/terms`, `/return-policy` → `PublicPageController` → `storefront.page`.
+  - `POST /newsletter/subscribe` → `throttle:newsletter` → `SubscribeNewsletterRequest` (validate email + honeypot `website`) → `NewsletterController@subscribe` (`NewsletterSubscriber::firstOrCreate`, chống lộ email đã tồn tại, PRG redirect + flash `success`).
+- Route/schema/service contract thay đổi: thêm bảng `newsletter_subscribers` (`uq_newsletter_subscribers_email`); giữ nguyên toàn bộ URI và route names đã chốt (`about`, `contact`, `policy.terms`, `policy.returns`, `newsletter.subscribe`).
+- Đã xác minh:
+  - `docker exec furniture_app php artisan test`: **19 passed (174 assertions)** trên MySQL `furniture_test`.
+  - `docker exec furniture_app ./vendor/bin/pint --test ...`: **PASS (57 files)**.
+  - `docker exec furniture_app php artisan route:list`: **68 routes**.
+- Còn thiếu hoặc blocker: các route placeholder `/admin/products*`, `/admin/categories*`, `/admin/vouchers*` sẽ được thay bằng CRUD thật ở TASK 6; các Closure `/login`, `/register`, `/logout`, `/cart/coupon/*`, `/orders-lookup` thuộc boundary TV2/TV3 chờ TV2/TV3 bàn giao controller để ghép.
+- Bước tiếp theo / thành viên phụ thuộc: chuyển sang TASK 6 (Admin Sản phẩm, Danh mục, Mã giảm giá & `CouponService`).

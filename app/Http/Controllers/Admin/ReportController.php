@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\RevenueReportFilterRequest;
 use App\Services\RevenueCalculationService;
+use App\Support\CsvSanitizer;
 use Carbon\Carbon;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -16,11 +19,14 @@ class ReportController extends Controller
     ) {}
 
     /**
-     * Display Revenue Accounting Report with filters, breakdown tables, and audit logs.
+     * Display Revenue Accounting Report with filters, breakdown tables, and
+     * paginated (15/page) reconciliation rows.
      */
-    public function revenue(Request $request): View
+    public function revenue(RevenueReportFilterRequest $request): View
     {
-        [$startDate, $endDate, $period] = $this->resolveDateRange($request);
+        Gate::authorize('reports.view');
+
+        [$startDate, $endDate, $period] = $request->resolvedDateRange();
 
         $categoryBreakdown = $this->revenueService->getCategoryBreakdown($startDate, $endDate);
         $kpi = $this->revenueService->getSummaryMetrics($startDate, $endDate);
@@ -44,49 +50,66 @@ class ReportController extends Controller
     }
 
     /**
-     * Export pure accounting revenue report to Excel-compatible CSV.
+     * Stream pure accounting revenue CSV with cursor(), UTF-8 BOM, 366-day
+     * guard, CSV-injection protection, dedicated Policy, and audit logging.
      */
-    public function exportRevenueCsv(Request $request): StreamedResponse
+    public function exportRevenueCsv(RevenueReportFilterRequest $request): StreamedResponse
     {
-        [$startDate, $endDate, $period] = $this->resolveDateRange($request);
-        $kpi = $this->revenueService->getSummaryMetrics($startDate, $endDate);
-        $reconciliationList = $this->revenueService->getOrderReconciliationList($startDate, $endDate, paginate: false);
+        Gate::authorize('reports.export');
 
-        $fileName = 'Bao_Cao_Doanh_Thu_AURA_'.($period ?? 'all').'_'.date('Ymd_His').'.csv';
+        [$startDate, $endDate, $period] = $request->resolvedDateRange();
+        $displayTz = (string) config('app.display_timezone', 'Asia/Ho_Chi_Minh');
+        $nowDisplay = Carbon::now($displayTz);
+        $kpi = $this->revenueService->getSummaryMetrics($startDate, $endDate);
+
+        $safePeriodSlug = preg_replace('/[^a-z0-9_]/i', '', $period) ?: 'this_month';
+        $fileName = sprintf('Bao_Cao_Doanh_Thu_AURA_%s_%s.csv', $safePeriodSlug, $nowDisplay->format('Ymd_His'));
+
+        Log::info('Admin exported accounting revenue CSV.', [
+            'admin_id' => $request->user()?->getAuthIdentifier(),
+            'period' => $period,
+            'date_from' => $startDate?->format('Y-m-d'),
+            'date_to' => $endDate?->format('Y-m-d'),
+            'filename' => $fileName,
+            'ip' => $request->ip(),
+        ]);
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
             'Pragma' => 'no-cache',
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
             'Expires' => '0',
         ];
 
-        $callback = function () use ($kpi, $reconciliationList, $startDate, $endDate, $period) {
+        return response()->streamDownload(function () use ($kpi, $startDate, $endDate, $period, $displayTz, $nowDisplay): void {
             $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
 
-            // UTF-8 BOM for Microsoft Excel compatibility with Vietnamese characters
+            // UTF-8 BOM for Microsoft Excel Vietnamese character support.
             fwrite($handle, "\xEF\xBB\xBF");
 
-            // Header summary
-            fputcsv($handle, ['BÁO CÁO DOANH THU KẾ TOÁN THUẦN TÚY - AURA LIVING']);
-            fputcsv($handle, ['Thời gian xuất báo cáo:', date('d/m/Y H:i:s')]);
-            fputcsv($handle, ['Kỳ kế toán:', $period]);
-            fputcsv($handle, ['Khoảng thời gian:', ($startDate ? $startDate->format('d/m/Y') : 'Toàn bộ').' - '.($endDate ? $endDate->format('d/m/Y') : 'Hiện tại')]);
+            $rangeText = ($startDate ? $startDate->format('d/m/Y') : 'Toàn bộ')
+                .' - '
+                .($endDate ? $endDate->format('d/m/Y') : 'Hiện tại');
+
+            fputcsv($handle, CsvSanitizer::sanitizeRow(['BÁO CÁO DOANH THU KẾ TOÁN THUẦN TÚY - AURA LIVING']));
+            fputcsv($handle, CsvSanitizer::sanitizeRow(['Thời gian xuất báo cáo:', $nowDisplay->format('d/m/Y H:i:s')]));
+            fputcsv($handle, CsvSanitizer::sanitizeRow(['Kỳ kế toán:', $period]));
+            fputcsv($handle, CsvSanitizer::sanitizeRow(['Khoảng thời gian:', $rangeText]));
             fputcsv($handle, []);
 
-            // Financial KPIs
             fputcsv($handle, ['CHỈ TIÊU KẾ TOÁN', 'GIÁ TRỊ (VNĐ)']);
             fputcsv($handle, ['Doanh thu gộp (Gross Revenue - Delivered & Paid):', number_format($kpi['gross_revenue'], 0, ',', '.').'₫']);
-            fputcsv($handle, ['Tổng tiền hoàn trả đổi trả (Refund Deductions):', '-'.number_format($kpi['total_refunds'], 0, ',', '.').'₫']);
+            fputcsv($handle, ['Tổng tiền hoàn trả đổi trả đã trừ (Refund Deductions):', number_format($kpi['total_refunds'], 0, ',', '.').'₫']);
             fputcsv($handle, ['DOANH THU THUẦN KẾ TOÁN (Net Accounting Revenue):', number_format($kpi['net_revenue'], 0, ',', '.').'₫']);
             fputcsv($handle, ['Chi phí giảm giá khuyến mãi (Vouchers):', number_format($kpi['voucher_discount_total'], 0, ',', '.').'₫']);
             fputcsv($handle, ['Giá trị đơn hàng trung bình (AOV):', number_format($kpi['aov'], 0, ',', '.').'₫']);
             fputcsv($handle, ['Tỷ lệ hoàn trả (Return Rate):', $kpi['return_rate'].'%']);
-            fputcsv($handle, ['Số đơn hoàn thành:', $kpi['delivered_orders_count']]);
+            fputcsv($handle, ['Số đơn hoàn thành:', (int) $kpi['delivered_orders_count']]);
             fputcsv($handle, []);
 
-            // Detail table
             fputcsv($handle, [
                 'STT',
                 'Mã Đơn Hàng',
@@ -103,80 +126,35 @@ class ReportController extends Controller
             ]);
 
             $index = 1;
-            foreach ($reconciliationList as $row) {
+            foreach ($this->revenueService->cursorOrderReconciliation($startDate, $endDate) as $row) {
                 $orderDate = $row->completed_at ?? $row->created_at;
-                $formattedDate = $orderDate instanceof \DateTimeInterface ? $orderDate->format('d/m/Y H:i') : (string) $orderDate;
+                $formattedDate = $orderDate instanceof \DateTimeInterface
+                    ? Carbon::instance($orderDate)->setTimezone($displayTz)->format('d/m/Y H:i')
+                    : (string) $orderDate;
+
                 $refund = (float) $row->accounting_refund;
                 $recognizedRevenue = (float) $row->accounting_revenue;
+                $note = $recognizedRevenue > 0 || ((int) $row->is_revenue_eligible === 1 && $refund > 0)
+                    ? ($refund > 0 ? 'Trừ hoàn tiền '.number_format($refund, 0, ',', '.').'₫' : 'Đã đối soát ghi nhận')
+                    : 'Chưa ghi nhận (chưa hoàn tất hoặc đã huỷ)';
 
-                fputcsv($handle, [
+                fputcsv($handle, CsvSanitizer::sanitizeRow([
                     $index++,
                     $row->order_code,
                     $formattedDate,
                     $row->recipient_name,
                     $row->phone,
-                    strtoupper($row->payment_method),
+                    strtoupper((string) $row->payment_method),
                     number_format((float) $row->total + (float) $row->discount_amount, 0, ',', '.'),
                     number_format((float) ($row->discount_amount ?? 0), 0, ',', '.'),
                     number_format($refund, 0, ',', '.'),
                     number_format($recognizedRevenue, 0, ',', '.'),
                     $row->status,
-                    $recognizedRevenue > 0 ? ($refund > 0 ? "Trừ hoàn tiền {$refund}" : 'Đã đối soát ghi nhận') : 'Chưa ghi nhận (chưa hoàn tất hoặc đã huỷ)',
-                ]);
+                    $note,
+                ]));
             }
 
             fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
-    }
-
-    /**
-     * Resolve date range from request filter.
-     */
-    private function resolveDateRange(Request $request): array
-    {
-        $period = $request->query('period', 'this_month');
-        $startDate = null;
-        $endDate = null;
-
-        switch ($period) {
-            case 'today':
-                $startDate = Carbon::today();
-                $endDate = Carbon::today()->endOfDay();
-                break;
-            case '7days':
-                $startDate = Carbon::now()->subDays(6)->startOfDay();
-                $endDate = Carbon::now()->endOfDay();
-                break;
-            case 'last_month':
-                $startDate = Carbon::now()->subMonth()->startOfMonth();
-                $endDate = Carbon::now()->subMonth()->endOfMonth();
-                break;
-            case 'quarter':
-                $startDate = Carbon::now()->startOfQuarter();
-                $endDate = Carbon::now()->endOfQuarter();
-                break;
-            case 'year':
-                $startDate = Carbon::now()->startOfYear();
-                $endDate = Carbon::now()->endOfYear();
-                break;
-            case 'custom':
-                if ($request->filled('date_from')) {
-                    $startDate = Carbon::parse($request->query('date_from'))->startOfDay();
-                }
-                if ($request->filled('date_to')) {
-                    $endDate = Carbon::parse($request->query('date_to'))->endOfDay();
-                }
-                break;
-            case 'this_month':
-            default:
-                $period = 'this_month';
-                $startDate = Carbon::now()->startOfMonth();
-                $endDate = Carbon::now()->endOfMonth();
-                break;
-        }
-
-        return [$startDate, $endDate, $period];
+        }, $fileName, $headers);
     }
 }
