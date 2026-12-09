@@ -42,8 +42,8 @@ Prompt FE đã được phân bổ tại `docs/03-frontend/phase-01-setup/`; cá
 
 | Mục TASK | Trạng thái | Cập nhật | File đã sửa/tạo, luồng MVC và bằng chứng / phần còn thiếu | Người cập nhật |
 | --- | --- | --- | --- | --- |
-| Khảo sát và migration ảnh bằng chứng | Cần đối chiếu hiện trạng | — | — | — |
-| Đơn khách và tra cứu vãng lai | Cần đối chiếu hiện trạng | — | — | — |
+| Khảo sát và migration ảnh bằng chứng | Đạt (khảo sát; không cần migration) | 2026-12-10 | Đã đối chiếu migration, ReturnRequest models, Order/Return/Review/Admin/Chat controllers, ChatbotService, ReturnInventoryService, form `orders/show`, filesystem config và widget `resources/js/chatbot/`: `evidence_image` nullable đủ lưu một path; order có thể có nhiều return request; index `(order_id,status)` và `user_id` đã tồn tại. Không đổi schema/contract. Controller hiện vẫn lưu ảnh ở `public`; private upload + route có Policy phải làm ở task triển khai đổi trả. Enum TV2 chưa có trong `app/Enums/`; cần xác nhận trước luồng trạng thái. Phase record: `docs/02-backend/phase-05-orders-returns-reviews/README.md`. | TV3 |
+| Đơn khách và tra cứu vãng lai | Chờ TV1 + TV2 | 2026-12-10 | Đơn khách dùng scoped `user->orders()`, `OrderPolicy`, pagination 8, snapshot columns, `withCount`, `latestPayment()` và eager-loaded ordered history; hủy dùng FormRequest → Policy → `CancellationService::cancelByCustomer`. Guest lookup có controller/form/session 10 phút, normalize + `hash_equals`, limiter IP+code, masked PII/no payment. `php -l` sạch, `git diff --check` sạch; chưa chạy test/DB vì Docker daemon không kết nối. Chỉ xác minh/đóng Task 2 sau khi TV1 thay GET closure + thêm POST `/orders-lookup` (`orders.lookup.verify`, `throttle:orders-lookup`) và TV2 xác nhận Enum status; chưa chuyển Task 3. Chi tiết phase 05 và route contract member 1. | TV3 |
 | Đổi trả, hoàn tiền và đánh giá | Cần đối chiếu hiện trạng | — | — | — |
 | Admin đơn hàng, đổi trả và người dùng | Cần đối chiếu hiện trạng | — | — | — |
 | Chatbot form nhu cầu + Gemini API | Cần đối chiếu hiện trạng | UI form mới; provider server-side; test bằng Http::fake | — | — |

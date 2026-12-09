@@ -55,7 +55,7 @@ Tuan6 là nguồn tham khảo giao diện ngoài repo, không phải tài liệu
 ## Điểm cần xử lý trước khi coi BE hoàn tất
 
 - TV2: rà lại `OrderPlacementService` đang cộng/nhân tiền qua `float`; chuyển phép tính tiền sang biểu diễn decimal chính xác, giữ snapshot khớp schema và thêm kiểm chứng không sai lệch. Khóa sản phẩm theo ID tăng dần, kiểm tồn trong transaction và unique idempotency key hiện đã có; vẫn phải chạy kiểm thử đồng thời trên MySQL test DB.
-- TV3: `ReturnRequestController` hiện lưu ảnh đổi trả trên public disk. Chuyển ảnh mới sang private storage và phục vụ qua route có Policy; giữ cách đọc an toàn cho ảnh legacy.
+- TV3: Task 1 khảo sát ngày 2026-12-10 xác nhận `return_requests.evidence_image` nullable đủ lưu một ảnh nên không cần migration/schema/index mới. `ReturnRequestController` hiện vẫn lưu ảnh đổi trả trên public disk; task triển khai đổi trả phải chuyển ảnh mới sang private storage và phục vụ qua route có Policy, đồng thời giữ cách đọc an toàn cho ảnh legacy. Xem record trong `phase-05-orders-returns-reviews/README.md`.
 - Checkout hiện giới hạn payment method theo FE (`cod`, `online_demo`) và yêu cầu idempotency key UUID. Nếu muốn bật cổng mới hoặc đổi field, cập nhật FE contract trước.
 
 ## Task implementation records

@@ -4,23 +4,15 @@
 
 @section('content')
 @php
-    $statusLabels = [
-        'preparing' => 'Đang chuẩn bị',
-        'awaiting_shipment' => 'Đang chờ vận chuyển',
-        'shipping' => 'Đang giao',
-        'delivered' => 'Đã giao thành công',
-        'cancelled' => 'Đã hủy',
-    ];
     $statusVariant = match ($order->status) {
         'delivered' => 'success',
         'cancelled' => 'danger',
         'shipping', 'awaiting_shipment' => 'warning',
         default => 'gold',
     };
-    $latestPayment = $order->payments->first();
+    $latestPayment = $order->latestPayment;
     $paymentExpiresAt = $order->payment_expires_at;
     $onlinePayment = in_array($order->payment_method, ['online_demo', 'vnpay', 'vietqr'], true);
-    $canRequestCancellation = in_array($order->status, ['preparing', 'awaiting_shipment'], true);
     $paymentMethodLabels = [
         'cod' => 'Thanh toán khi nhận hàng',
         'online_demo' => 'Thanh toán trực tuyến',
@@ -55,7 +47,7 @@
                 <h1 class="section-title mb-1">{{ $order->order_code }}</h1>
                 <p class="text-muted mb-0">Theo dõi trạng thái, phương thức thanh toán và thông tin giao nhận.</p>
             </div>
-            @if ($canRequestCancellation)
+            @if ($canCancel)
                 <button type="button" class="btn btn-outline-danger" id="cancel-open-modal" onclick="openAuraModal('cancel-modal')">
                     <i class="fas fa-ban"></i> Yêu cầu hủy đơn
                 </button>
@@ -149,7 +141,7 @@
                     </div>
                 </section>
 
-                @if ($order->status === 'delivered')
+                @if ($canReturn)
                     <section class="order-detail-panel" id="return-create-panel">
                         <div class="order-panel-heading">
                             <div>
@@ -197,7 +189,9 @@
                             </button>
                         </form>
                     </section>
+                @endif
 
+                @if ($canReview)
                     <section class="order-detail-panel" id="review-create-panel">
                         <div class="order-panel-heading">
                             <div><span class="section-eyebrow">Chia sẻ trải nghiệm</span><h2>Đánh giá sản phẩm</h2></div>
@@ -259,7 +253,7 @@
                     </div>
                     @if ($order->statusHistories->isNotEmpty())
                         <ol class="tracking-history-list" id="tracking-history-list">
-                            @foreach ($order->statusHistories->sortBy('created_at') as $history)
+                            @foreach ($order->statusHistories as $history)
                                 <li class="tracking-history-item" id="tracking-history-{{ $history->id }}">
                                     <span class="tracking-history-marker"></span>
                                     <div class="tracking-history-content">
@@ -314,8 +308,8 @@
                         @if ($onlinePayment && $paymentExpiresAt)
                             <div class="order-payment-expiry" id="orders-payment-expiry">
                                 <dt>Thanh toán trước</dt>
-                                <dd>{{ $paymentExpiresAt->format('d/m/Y H:i') }}</dd>
-                                <small>Thời hạn này lấy từ thông tin thanh toán của đơn hàng.</small>
+                                <dd>{{ $paymentExpiresAt->copy()->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') }}</dd>
+                                <small>{{ $canPay ? 'Đơn hàng đang trong thời hạn thanh toán.' : 'Thời hạn này lấy từ thông tin thanh toán của đơn hàng.' }}</small>
                             </div>
                         @elseif ($onlinePayment && $order->payment_status === 'pending')
                             <div class="order-payment-pending" id="orders-payment-pending-note">
@@ -358,7 +352,7 @@
     </div>
 </section>
 
-@if ($canRequestCancellation)
+@if ($canCancel)
     <x-modal id="cancel-modal" title="Yêu cầu hủy đơn hàng" size="sm">
         <p class="text-muted">Vui lòng cho biết lý do hủy đơn <strong>{{ $order->order_code }}</strong>.</p>
         <form action="{{ route('orders.cancel', $order) }}" method="POST" id="cancel-form">

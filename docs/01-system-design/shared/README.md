@@ -31,6 +31,8 @@ Không xóa entry cũ; thêm entry mới để người tiếp tục có thể h
 
 Schema hiện có các role `customer`/`admin`; guest là trạng thái chưa đăng nhập, không phải DB role. Không tự thêm role hoặc package RBAC khi chưa có quyết định. Guest được xem catalog/giỏ guest/chatbot giới hạn và tra cứu đơn sau xác minh; customer chỉ truy cập dữ liệu sở hữu; admin phải có role admin và active. Route dùng middleware, bản ghi dùng Policy/Gate/ownership query; test cả allow/deny và IDOR qua URL/API.
 
+Guest order lookup contract: `GET /orders-lookup` renders the form/result, `POST /orders-lookup` accepts `order_code` + `contact` (phone or email) and uses the named `orders-lookup` limiter keyed by IP and normalized order code. Wrong code/contact share one message. Success stores only the exact order ID in the server session for 10 minutes; guest output masks phone/address and omits payment details. The GET route still needs TV1 to replace its current closure and wire POST from the route contract; no common route file was edited by TV3.
+
 ## Gemini chatbot contract
 
 Widget gửi `sessionId`, `context.url` same-origin, message tùy chọn và `preferences` từ form nhu cầu: room_type, product_type, budget_min/max, material, color, style, dimensions, notes. Backend lọc candidate products active từ DB rồi gọi Gemini server-side. Model chỉ trả response, candidate product IDs và suggested questions; backend validate candidate IDs và dựng card fields/URLs lại từ DB. API key không vào client hoặc logs. Chi tiết tại route contract và `docs/02-backend/phase-07-chatbot/README.md`.

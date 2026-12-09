@@ -30,6 +30,21 @@ HTTP → routes/web.php → middleware → FormRequest → Policy → Controller
 - Query list/detail dùng eager loading/pagination; danh sách file được sửa và ngân sách query ghi vào tracker sau task.
 - Hạ tầng dev đang dùng file session/cache và queue `sync`; không mô tả job là chạy nền khi chưa có worker/driver production.
 
+## Kết quả đối chiếu TV3 — TASK 1 (2026-12-10)
+
+- `return_requests.evidence_image` trong migration hiện hành là `string(500)->nullable()`; model `ReturnRequest` đã fillable trường này. Field đủ lưu path của một ảnh bằng chứng, nên không cần bảng/migration mới. `return_requests.order_id` không unique; index `(order_id, status)` và `user_id` đã tồn tại.
+- Blade gửi một file tùy chọn tên `evidence` (JPEG/PNG/WebP); `ReturnRequestController` xác thực file và ownership, tạo yêu cầu cùng các dòng hàng trong transaction. Tuy nhiên code hiện lưu file mới vào `public` disk. Đây là phần chưa đạt yêu cầu private và phải được sửa ở task triển khai đổi trả, kèm route/policy cấp ảnh riêng; không sửa migration đã chạy.
+- Không đổi route/schema/service contract ở khảo sát này. Không thêm index vì chưa có truy vấn chậm/EXPLAIN làm căn cứ. Chi tiết luồng, danh sách nguồn đã đọc và việc còn mở nằm trong record ngày 2026-12-10 tại `docs/02-backend/phase-05-orders-returns-reviews/README.md`.
+- Enum TV2 chưa có trong `app/Enums/` trên nhánh được khảo sát; TV3 cần xác nhận nguồn enum/status trước khi triển khai các chuyển trạng thái phụ thuộc.
+
+## TV3 — TASK 2: đơn khách và tra cứu vãng lai (2026-12-10)
+
+- Customer orders stay on `/orders` and `/orders/{order}`. Queries are scoped through the authenticated user's `orders()` relation; `OrderPolicy` returns not-found for a non-owner. Lists use `paginate(8)`, selected item snapshot columns, `withCount('items')`, and the canonical `latestPayment()` relation. Detail loads snapshot items without `Product`, latest payment, ordered status history and actor names; server prepares `canCancel`, `canPay`, and `canReturn` flags.
+- Customer cancellation validates and trims a required reason through `CancelOrderRequest`, then calls `CancellationService::cancelByCustomer`; controller does not touch stock. Already-cancelled and state-race results receive friendly redirects.
+- Guest lookup is implemented in `OrderLookupController`: form validates `order_code` + phone/email `contact`, matches normalized values using `hash_equals`, returns a generic credential failure, and stores only one verified order ID in session for 10 minutes. Output masks phone/address and contains no payment details. The named limiter is registered in `AppServiceProvider` for per-IP and per-IP/code limits.
+- Route contract changed for TV1, but TV3 did not edit `routes/web.php`: TV1 must replace the current GET closure with `OrderLookupController@index` and add POST `/orders-lookup` → `OrderLookupController@verify`, name `orders.lookup.verify`, middleware `throttle:orders-lookup`. Until that integration lands, guest lookup is not reachable end-to-end.
+- The TV2 OrderStatus enum is still absent on this branch. `OrderStatusDisplay` maps only the five persisted DB values as a temporary display adapter; it must be connected to TV2's enum after handoff. No schema change.
+
 ## Mapping task → phase README
 
 Sau mỗi mục TASK hoàn tất, cập nhật đúng phase README dưới `docs/02-backend/` theo bảng. Nếu một task chạm hai boundary, cập nhật cả hai phase liên quan.

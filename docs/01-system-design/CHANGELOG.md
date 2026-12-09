@@ -30,3 +30,16 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 ## 2026-12-09 — Bổ sung hướng dẫn cấu hình Gemini chatbot
 
 - Nêu cách tạo key trong Google AI Studio, cấu hình `.env`/`config/services.php`/Secret Manager, endpoint `generateContent`, header `x-goog-api-key`, giới hạn token/quota và xử lý lỗi. Làm rõ Gemini API key khác với CSRF/session token của khách và không bao giờ đi tới browser/log/Git.
+
+## 2026-12-10 — TV3 TASK 1: xác minh schema ảnh bằng chứng đổi trả
+
+- Đối chiếu migration, Model, Controller, Blade upload và filesystem: `return_requests.evidence_image` nullable đủ giữ path một ảnh; nhiều `return_requests` trên một order vẫn được phép; các index order/status và user đã có.
+- Không tạo migration/index và không đổi contract. Phát hiện implementation hiện lưu ảnh mới trên public disk; yêu cầu lưu private và route có kiểm quyền vẫn là việc cần làm ở task triển khai đổi trả. Enum trong `app/Enums/` chưa hiện diện trên nhánh đã khảo sát, cần TV2 xác nhận trước khi phụ thuộc vào enum.
+- Ghi nhận phase tại `docs/02-backend/phase-05-orders-returns-reviews/README.md` và tracker tại `docs/features/team-integration/progress/progress-backend.md`.
+
+## 2026-12-10 — TV3 TASK 2: orders và guest lookup
+
+- Tối ưu hóa MVC orders: canonical `Order::latestPayment()`, pagination 8, selected snapshot columns, `withCount`, eager loading fixed relations, `OrderPolicy` và FormRequest cho filter/cancel. Customer cancel delegates to `CancellationService::cancelByCustomer`.
+- Thêm guest lookup controller/request/View với xác minh order code + phone/email, normalized `hash_equals`, generic failure, limiter, 10-minute exact-order session, masked contact/address and no payment details.
+- Route contract GET/POST `/orders-lookup` được ghi cho TV1. `routes/web.php` hiện vẫn có GET closure và chưa có POST action; không đổi route chung trong task này. Status mapping đang chờ TV2 Enum.
+- Verification: PHP lint passed for added/changed PHP files and `git diff --check` passed. Docker daemon was unavailable, so no DB-backed or browser verification was run; keep task status at “Chờ tích hợp”.

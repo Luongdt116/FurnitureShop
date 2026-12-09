@@ -77,7 +77,7 @@
 
                 <footer class="order-card-footer">
                     <div class="order-total-display">
-                        <span class="text-muted">{{ $order->items->sum('quantity') }} sản phẩm · {{ $order->payment_method === 'cod' ? 'Thanh toán khi nhận hàng' : 'Thanh toán online' }}</span>
+                        <span class="text-muted">{{ $order->items->sum('quantity') }} sản phẩm · {{ $order->payment_method === 'cod' ? 'Thanh toán khi nhận hàng' : 'Thanh toán online' }} · {{ $order->latestPayment?->status ?? $order->payment_status }}</span>
                         <strong>{{ number_format((float) $order->total, 0, ',', '.') }}₫</strong>
                     </div>
                     <div class="order-actions-wrap">

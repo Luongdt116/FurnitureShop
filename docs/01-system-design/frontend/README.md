@@ -44,10 +44,12 @@ Browser → Route → Middleware → FormRequest/Policy → Controller → Servi
 
 - Storefront: `/`, `/catalog`, `/catalog/search`, `/catalog/suggestions`, `/product/{slug}`.
 - Cart/checkout/account: `/cart`, `/checkout`, `/account/profile`, `/account/addresses`.
-- Orders: `/orders`, `/orders/{order}`, `/orders/{order}/returns`, `/orders-lookup`.
+- Orders: `/orders`, `/orders/{order}`, `/orders/{order}/returns`, guest lookup `GET|POST /orders-lookup`.
 - Admin: `/admin/*`; phân quyền từ middleware/database, không role-switch phía client.
 - Chat webhook: `POST /chat/webhook`; request có `sessionId`, `message` tùy chọn, `context.url` same-origin và `preferences` (room_type, product_type, budget_min/max, material, color, style, dimensions, notes). Response giữ `response`, `products[]` và `suggestedQuestions[]`; URL thẻ do backend tạo từ DB và phải cùng origin. Widget form là thay đổi mới, được phép trong shell chatbot để khớp yêu cầu báo cáo cuối kỳ.
 - Form mutation dùng Laravel route, `@csrf`, server validation và PRG; lỗi trả lại input an toàn, không giữ mật khẩu.
+
+Guest lookup form fields: `order_code` + `contact` (phone or email). It must use the same endpoint for GET form/result and POST verification, apply the `orders-lookup` limiter, show no order data before successful verification, and after success only show masked phone/address and non-payment order details for the exact order held in a short-lived server session.
 
 ## Cách cập nhật thiết kế trong khi làm Backend
 

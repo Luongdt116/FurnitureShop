@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\LazyLoadingViolationException;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,6 +28,15 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        RateLimiter::for('orders-lookup', function (Request $request): array {
+            $codeHash = hash('sha256', strtoupper(trim((string) $request->input('order_code'))));
+
+            return [
+                Limit::perMinute(10)->by('orders-lookup:ip:' . $request->ip()),
+                Limit::perMinute(3)->by('orders-lookup:ip-code:' . $request->ip() . ':' . $codeHash),
+            ];
+        });
 
         // Catch N+1 and mass-assignment mistakes early in development. In
         // production, report lazy loads without breaking customer requests.
