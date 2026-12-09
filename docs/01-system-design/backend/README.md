@@ -75,3 +75,10 @@ Nếu task không đổi contract thiết kế, ghi rõ “không đổi contrac
 ## CI/CD, test evidence và production target
 
 TV1 sở hữu GitHub Actions CI và deploy-readiness; TV2/TV3 viết Unit/API/Feature tests cho module thuộc mình. Production target mặc định được ghi tại `docs/05-deployment/README.md`; local vẫn dùng Docker Compose. RBAC phải được kiểm chứng qua middleware/Policy/Gate và test quyền cho phép/từ chối, không chỉ ẩn controls ở giao diện.
+
+## Hạ tầng nền tảng dùng chung đã bàn giao (2026-12-09 — TV1 TASK 1 & 2)
+
+- **Middleware & Bảo mật HTTP (`bootstrap/app.php`):** `TrustProxies` đọc `config/trustedproxy.php`; `App\Http\Middleware\SecurityHeaders` gắn toàn cục (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy-Report-Only`, và `HSTS` ở production); ngoại lệ CSRF duy nhất cho `api/payments/callback`; giữ nguyên alias `admin`, `active` và `SyncCartSessionSnapshot`.
+- **Thời gian & Cookie:** lưu DB theo `UTC` (`config('app.timezone')`), múi giờ hiển thị `config('app.display_timezone')` (`Asia/Ho_Chi_Minh`); `config/session.php` tự bật `secure` cookie trên HTTPS/production.
+- **Named Rate Limiters (`AppServiceProvider`):** `login`, `register`, `password-reset`, `orders-lookup`, `newsletter`, `contact`, `chat`, `cart-write`, `checkout`, `export`, `admin-write`, `catalog-search` (khóa kết hợp IP và email hoặc `user_id`).
+- **Helpers & Test Support:** `App\Support\CacheKeys` (tiền tố `furnitureshop:v1:`), `App\Support\SqlLike` (`escape`, `contains`, `prefix`), trait `App\Support\Concerns\WhitelistsQueryParams`, trang lỗi `resources/views/errors/{403,404,419,429,500,503}.blade.php` kế thừa `layouts.storefront`, và `$this->assertMaxQueries(...)` trong `Tests\Support\AssertsQueryBudget` (đã gắn sẵn vào `Tests\TestCase`).

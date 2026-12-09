@@ -18,8 +18,8 @@ Prompt FE đã được phân bổ tại `docs/03-frontend/phase-01-setup/`; cá
 
 | Mục TASK | Trạng thái | Cập nhật | File đã sửa/tạo, luồng MVC và bằng chứng / phần còn thiếu | Người cập nhật |
 | --- | --- | --- | --- | --- |
-| Khảo sát dự án và đối chiếu index | Cần đối chiếu hiện trạng | — | — | — |
-| Nền tảng backend dùng chung | Cần đối chiếu hiện trạng | — | — | — |
+| Khảo sát dự án và đối chiếu index | Đạt | 2026-12-09 | Tạo `2026_12_09_000001_add_missing_storefront_and_coupon_indexes.php` (`idx_categories_active_sort`, `idx_products_active_price`, `idx_products_active_discount`, `idx_products_name`, `idx_coupons_active_schedule`); khởi tạo & migrate MySQL `furniture_test`; xác minh `SHOW INDEX` + `EXPLAIN` trước/sau trên `furniture_db`. Không đổi contract. | TV1 |
+| Nền tảng backend dùng chung | Đạt | 2026-12-09 | Tạo `config/trustedproxy.php`, `SecurityHeaders`, `CacheKeys` (`furnitureshop:v1:`), `SqlLike`, `WhitelistsQueryParams`, `errors/{403,404,419,429,500,503}.blade.php`, `Tests\Support\AssertsQueryBudget`, cùng Unit/Feature tests nền tảng; cập nhật `bootstrap/app.php`, `AppServiceProvider` (12 named limiters, HTTPS scheme), `config/app.php` (`display_timezone`), `config/session.php`. Bằng chứng: `php artisan test` 9 passed (74 assertions) trên `furniture_test`, `pint --test` PASS 14 files, `route:list` 68 routes. (Dockerfile Cloud Run production sẽ đóng gói ở TASK 8 CI/CD). | TV1 |
 | Storefront | Cần đối chiếu hiện trạng | — | — | — |
 | Dashboard, báo cáo và CSV | Cần đối chiếu hiện trạng | — | — | — |
 | Ghép routes, trang công khai và newsletter | Cần đối chiếu hiện trạng | — | — | — |

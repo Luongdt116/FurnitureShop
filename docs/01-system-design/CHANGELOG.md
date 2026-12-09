@@ -30,3 +30,10 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 ## 2026-12-09 — Bổ sung hướng dẫn cấu hình Gemini chatbot
 
 - Nêu cách tạo key trong Google AI Studio, cấu hình `.env`/`config/services.php`/Secret Manager, endpoint `generateContent`, header `x-goog-api-key`, giới hạn token/quota và xử lý lỗi. Làm rõ Gemini API key khác với CSRF/session token của khách và không bao giờ đi tới browser/log/Git.
+
+## 2026-12-09 — TV1 hoàn tất TASK 1 & TASK 2 (Index bổ sung và nền tảng dùng chung)
+
+- Khảo sát migrations & chạy `EXPLAIN` trên MySQL 8.0 (`furniture_db`); bổ sung migration `2026_12_09_000001_add_missing_storefront_and_coupon_indexes.php` cho `categories` (`idx_categories_active_sort`), `products` (`idx_products_active_price`, `idx_products_active_discount`, `idx_products_name`) và `coupons` (`idx_coupons_active_schedule`). Khởi tạo và migrate DB kiểm thử riêng `furniture_test`.
+- Bàn giao nền tảng chung cho cả nhóm (không đổi URL/route contract): `config/trustedproxy.php`, `SecurityHeaders` middleware, ngoại lệ CSRF duy nhất `api/payments/callback`, cấu hình HTTPS/secure cookie & `display_timezone = Asia/Ho_Chi_Minh`, 12 named Rate Limiters trong `AppServiceProvider`, bộ trang lỗi `403/404/419/429/500/503` kế thừa `layouts.storefront`, `App\Support\CacheKeys` (`furnitureshop:v1:`), `App\Support\SqlLike`, `WhitelistsQueryParams`, và `Tests\Support\AssertsQueryBudget` (`assertMaxQueries`).
+- Bằng chứng kiểm chứng: `php artisan test` trên MySQL `furniture_test` đạt **9/9 tests (74 assertions)**, `./vendor/bin/pint --test` **PASS (14 files)**, `php artisan route:list` **68 routes**.
+- Việc còn mở của TV1: TASK 3–5 (Storefront cache/escape/whitelist, trang công khai & Newsletter), TASK 4 (tối ưu báo cáo & streaming CSV), TASK 6 (Admin Catalog & `CouponService`), TASK 7–8 (full test suite TV1 + CI/CD & Cloud Run Dockerfile/workflow).

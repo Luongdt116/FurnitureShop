@@ -5,3 +5,41 @@ Phạm vi: cấu hình dùng chung, middleware, bảo mật HTTP, rate limiters,
 ## Task implementation records
 
 Giữ nguyên scope/contract ở phần trên. Khi một task được mapping vào phase này và đạt, thêm dated record theo `../PHASE_UPDATE_TEMPLATE.md`; ghi đúng file tạo/sửa, MVC flow thực tế, contract, bằng chứng và bước tiếp theo.
+
+## 2026-12-09 — TV1 / TASK 1: Khảo sát dự án và đối chiếu index — Đạt
+
+- File tạo mới: `database/migrations/2026_12_09_000001_add_missing_storefront_and_coupon_indexes.php`.
+- File đã sửa: không có.
+- Luồng MVC thực tế: khảo sát `routes/web.php` → middleware (`EnsureAdmin`, `EnsureActiveUser`, `SyncCartSessionSnapshot`) → Controllers/Services TV1 → MySQL 8.0 schema & `EXPLAIN`.
+- Route/schema/service contract thay đổi: thêm 5 index còn thiếu cho `categories`, `products`, `coupons`; không tạo trùng index/FK cũ; không đổi route/service contract.
+- Đã xác minh: `php artisan migrate --force` trên `furniture` và `furniture_test`; `SHOW INDEX` & `EXPLAIN` trên MySQL `furniture_db` xác nhận sử dụng `idx_categories_active_sort`, `idx_products_name`, `idx_coupons_active_schedule`.
+- Còn thiếu hoặc blocker: không có.
+- Bước tiếp theo / thành viên phụ thuộc: TV1 bàn giao nền tảng dùng chung ở TASK 2 cho TV2/TV3.
+
+## 2026-12-09 — TV1 / TASK 2: Nền tảng backend dùng chung — Đạt
+
+- File tạo mới:
+  - `config/trustedproxy.php`
+  - `app/Http/Middleware/SecurityHeaders.php`
+  - `app/Support/CacheKeys.php`
+  - `app/Support/SqlLike.php`
+  - `app/Support/Concerns/WhitelistsQueryParams.php`
+  - `resources/views/errors/partials/storefront-error.blade.php`
+  - `resources/views/errors/403.blade.php`, `404.blade.php`, `419.blade.php`, `429.blade.php`, `500.blade.php`, `503.blade.php`
+  - `tests/Support/AssertsQueryBudget.php`
+  - `tests/Unit/Support/FoundationSupportTest.php`
+  - `tests/Feature/Foundation/SecurityAndFoundationTest.php`
+- File đã sửa:
+  - `bootstrap/app.php` (giữ nguyên alias `admin`, `active`, `SyncCartSessionSnapshot`; thêm `trustProxies`, global `SecurityHeaders`, và ngoại lệ CSRF duy nhất cho `api/payments/callback`)
+  - `app/Providers/AppServiceProvider.php` (giữ nguyên Bootstrap 5 pagination, `preventLazyLoading`, `preventSilentlyDiscardingAttributes`, `prohibitDestructiveCommands`; bổ sung `URL::forceScheme('https')` khi production/HTTPS, share `ViewErrorBag` mặc định cho trang lỗi, và khai báo 12 named Rate Limiters)
+  - `config/app.php` (giữ lưu trữ `UTC`, thêm `display_timezone` mặc định `Asia/Ho_Chi_Minh`)
+  - `config/session.php` (tự động bật `secure` cookie khi `APP_URL` dùng `https://` hoặc `APP_ENV=production`, không dùng `env()` ngoài `config/*.php`)
+  - `tests/TestCase.php` (tích hợp trait `Tests\Support\AssertsQueryBudget`, giữ nguyên chốt chặn MySQL `*_test`)
+- Luồng MVC thực tế: HTTP Request → `TrustProxies` & `SecurityHeaders` → `web`/`api` middleware + named `RateLimiter` (`login`, `register`, `password-reset`, `orders-lookup`, `newsletter`, `contact`, `chat`, `cart-write`, `checkout`, `export`, `admin-write`, `catalog-search`) → Controller/Service (`CacheKeys`, `SqlLike`, `WhitelistsQueryParams`) → Blade View / trang lỗi `errors.{403,404,419,429,500,503}` kế thừa `layouts.storefront`.
+- Route/schema/service contract thay đổi: không đổi URL/route contract hiện có; cung cấp hợp đồng dùng chung `App\Support\CacheKeys` (`furnitureshop:v1:`), `App\Support\SqlLike`, `App\Support\Concerns\WhitelistsQueryParams`, `Tests\Support\AssertsQueryBudget::assertMaxQueries()`, và các named limiters cho TV2/TV3 sử dụng.
+- Đã xác minh:
+  - `docker exec furniture_app php artisan test` trên MySQL `furniture_test`: **9 passed (74 assertions)**.
+  - `docker exec furniture_app ./vendor/bin/pint --test ...`: **PASS (14 files)**.
+  - `docker exec furniture_app php artisan route:list`: **68 routes** hoạt động bình thường.
+- Còn thiếu hoặc blocker: Dockerfile production riêng cho Cloud Run sẽ đóng gói cùng workflow CI/CD ở TASK 8 để đồng bộ với pipeline build/deploy.
+- Bước tiếp theo / thành viên phụ thuộc: TV2 và TV3 có thể dùng ngay các named Rate Limiters, `CacheKeys`, `SqlLike`, `WhitelistsQueryParams` và `$this->assertMaxQueries(...)`; TV1 chuyển sang TASK 3 & TASK 5.
