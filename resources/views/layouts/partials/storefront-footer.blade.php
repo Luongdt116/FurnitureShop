@@ -53,6 +53,7 @@
                 </p>
                 <form id="store-newsletter-form" action="{{ route('newsletter.subscribe') ?? '#' }}" method="POST">
                     @csrf
+                    <input type="text" name="website" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
                     <div class="d-flex gap-2">
                         <input type="email" name="email" id="store-newsletter-email" 
                                placeholder="Email của bạn..." required 

@@ -17,8 +17,12 @@
     $pOrigin = is_array($product) ? ($product['origin'] ?? 'Việt Nam xuất khẩu') : ($product->origin ?? 'Việt Nam xuất khẩu');
     $pWarranty = is_array($product) ? ($product['warranty_period'] ?? '5 năm khung kết cấu') : ($product->warranty_period ?? '5 năm khung kết cấu');
     $pDesc = is_array($product) ? ($product['description'] ?? '') : ($product->description ?? '');
-    $pRating = is_array($product) ? ($product['rating'] ?? 5.0) : ($product->rating ?? 5.0);
-    $pReviewCount = is_array($product) ? ($product['review_count'] ?? 12) : ($product->reviews_count ?? 12);
+    $pRating = is_array($product)
+        ? ($product['rating'] ?? 5.0)
+        : (float) ($product->reviews_avg_rating ?? $product->rating ?? 5.0);
+    $pReviewCount = is_array($product)
+        ? ($product['review_count'] ?? 0)
+        : (int) ($product->reviews_count ?? $product->review_count ?? 0);
     // Category & Room
     if (is_array($product)) {
         $catName = $product['category_name'] ?? $product['category']['name'] ?? 'Nội thất';
@@ -172,7 +176,7 @@
     <section class="bg-white p-4 p-md-5 rounded-4 shadow-sm border mb-5" id="product-reviews-section">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-3 border-bottom">
             <div>
-                <h3 class="h4 mb-1 font-heading">Đánh Giá Thực Tế Từ Khách Hàng ({{ count($reviews) }})</h3>
+                <h3 class="h4 mb-1 font-heading">Đánh Giá Thực Tế Từ Khách Hàng ({{ $reviews instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $reviews->total() : count($reviews) }})</h3>
                 <span class="text-muted small">Ý kiến trải nghiệm chân thực từ các gia chủ đã tin dùng</span>
             </div>
             <span class="badge badge-success px-3 py-2 mt-2 mt-sm-0"><i class="fas fa-shield-alt me-1"></i> 100% Đánh giá từ người mua thật</span>
@@ -180,21 +184,29 @@
 
         <div class="d-flex flex-column gap-3">
             @forelse($reviews as $rev)
+                @php
+                    $reviewerName = ($rev instanceof \Illuminate\Database\Eloquent\Model && $rev->relationLoaded('user') && $rev->user)
+                        ? $rev->user->name
+                        : ($rev->user_name ?? 'Khách Hàng AURA');
+                    $reviewDate = $rev->created_at instanceof \DateTimeInterface
+                        ? $rev->created_at->copy()->timezone(config('app.display_timezone', 'Asia/Ho_Chi_Minh'))->format('d/m/Y')
+                        : ($rev->created_at ?? date('d/m/Y'));
+                @endphp
                 <div class="p-3 p-md-4 rounded-3" style="background: var(--bg-subtle);">
                     <div class="d-flex align-items-center gap-3 mb-2">
                         <img src="{{ $rev->user_avatar ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80' }}" 
-                             alt="{{ $rev->user_name ?? 'Khách hàng' }}" 
+                             alt="{{ $reviewerName }}" 
                              style="width: 42px; height: 42px; border-radius: var(--radius-full); object-fit: cover;">
                         <div>
                             <div class="fw-bold" style="font-size: 0.95rem;">
-                                {{ $rev->user_name ?? 'Khách Hàng AURA' }} 
+                                {{ $reviewerName }} 
                                 <span class="badge badge-gold ms-1" style="font-size: 0.65rem;">Người mua xác thực</span>
                             </div>
                             <div class="text-warning small">
                                 @for($i = 0; $i < ($rev->rating ?? 5); $i++)
                                     <i class="fas fa-star"></i>
                                 @endfor
-                                <span class="text-muted ms-2" style="font-size: 0.75rem;">{{ $rev->created_at ?? date('d/m/Y') }}</span>
+                                <span class="text-muted ms-2" style="font-size: 0.75rem;">{{ $reviewDate }}</span>
                             </div>
                         </div>
                     </div>
@@ -209,6 +221,12 @@
                 <p class="text-muted mb-0">Chưa có đánh giá nào cho sản phẩm này. Hãy là người đầu tiên trải nghiệm!</p>
             @endforelse
         </div>
+
+        @if($reviews instanceof \Illuminate\Contracts\Pagination\Paginator && $reviews->hasPages())
+            <div class="mt-4">
+                {{ $reviews->links('components.pagination') }}
+            </div>
+        @endif
     </section>
 
     {{-- =======================================================================

@@ -34,7 +34,9 @@
             $image = $product['image'];
         }
     } elseif ($product instanceof \Illuminate\Database\Eloquent\Model) {
-        if ($product->relationLoaded('images') && $product->images->isNotEmpty()) {
+        if ($product->relationLoaded('primaryImage') && $product->primaryImage) {
+            $image = asset($product->primaryImage->path);
+        } elseif ($product->relationLoaded('images') && $product->images->isNotEmpty()) {
             $primaryImg = $product->images->firstWhere('is_primary', true) ?? $product->images->first();
             $image = asset($primaryImg->path);
         } elseif (!empty($product->image)) {
@@ -51,8 +53,12 @@
     // Specs
     $dimensions = is_array($product) ? ($product['dimensions'] ?? '') : ($product->dimensions ?? '');
     $material = is_array($product) ? ($product['material'] ?? $product['wood_material'] ?? '') : ($product->material ?? '');
-    $rating = is_array($product) ? ($product['rating'] ?? 5.0) : ($product->rating ?? 5.0);
-    $reviewCount = is_array($product) ? ($product['review_count'] ?? 12) : ($product->reviews_count ?? 12);
+    $rating = is_array($product)
+        ? ($product['rating'] ?? 5.0)
+        : (float) ($product->reviews_avg_rating ?? $product->rating ?? 5.0);
+    $reviewCount = is_array($product)
+        ? ($product['review_count'] ?? 0)
+        : (int) ($product->reviews_count ?? $product->review_count ?? 0);
     $isBestSeller = is_array($product) ? ($product['is_bestseller'] ?? false) : ($product->is_bestseller ?? false);
 
     $detailUrl = route('product.detail', $slug);

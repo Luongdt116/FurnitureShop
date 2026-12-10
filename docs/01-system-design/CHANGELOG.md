@@ -30,3 +30,42 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 ## 2026-12-09 — Bổ sung hướng dẫn cấu hình Gemini chatbot
 
 - Nêu cách tạo key trong Google AI Studio, cấu hình `.env`/`config/services.php`/Secret Manager, endpoint `generateContent`, header `x-goog-api-key`, giới hạn token/quota và xử lý lỗi. Làm rõ Gemini API key khác với CSRF/session token của khách và không bao giờ đi tới browser/log/Git.
+
+## 2026-12-09 — TV1 hoàn tất TASK 1 & TASK 2 (Index bổ sung và nền tảng dùng chung)
+
+- Khảo sát migrations & chạy `EXPLAIN` trên MySQL 8.0 (`furniture_db`); bổ sung migration `2026_12_09_000001_add_missing_storefront_and_coupon_indexes.php` cho `categories` (`idx_categories_active_sort`), `products` (`idx_products_active_price`, `idx_products_active_discount`, `idx_products_name`) và `coupons` (`idx_coupons_active_schedule`). Khởi tạo và migrate DB kiểm thử riêng `furniture_test`.
+- Bàn giao nền tảng chung cho cả nhóm (không đổi URL/route contract): `config/trustedproxy.php`, `SecurityHeaders` middleware, ngoại lệ CSRF duy nhất `api/payments/callback`, cấu hình HTTPS/secure cookie & `display_timezone = Asia/Ho_Chi_Minh`, 12 named Rate Limiters trong `AppServiceProvider`, bộ trang lỗi `403/404/419/429/500/503` kế thừa `layouts.storefront`, `App\Support\CacheKeys` (`furnitureshop:v1:`), `App\Support\SqlLike`, `WhitelistsQueryParams`, và `Tests\Support\AssertsQueryBudget` (`assertMaxQueries`).
+- Bằng chứng kiểm chứng: `php artisan test` trên MySQL `furniture_test` đạt **9/9 tests (74 assertions)**, `./vendor/bin/pint --test` **PASS (14 files)**, `php artisan route:list` **68 routes**.
+- Việc còn mở của TV1: TASK 3–5 (Storefront cache/escape/whitelist, trang công khai & Newsletter), TASK 4 (tối ưu báo cáo & streaming CSV), TASK 6 (Admin Catalog & `CouponService`), TASK 7–8 (full test suite TV1 + CI/CD & Cloud Run Dockerfile/workflow).
+
+## 2026-12-09 — TV1 hoàn tất TASK 3 (Storefront) và khởi tạo sớm khung CI GitHub Actions
+
+- Khởi tạo `.github/workflows/ci.yml` chạy tự động trên `push` và `pull_request` (PHP 8.3, MySQL 8.0 `furniture_test`, Composer validate/install, Laravel Pint, Vite `npm ci && npm run build`, migrations & `php artisan test`) để ghi nhận lịch sử CI xuyên suốt các đợt commit tiếp theo; phần audit/Docker production/Cloud Run deploy sẽ hoàn tất và nghiệm thu ở TASK 8.
+- Tách nghiệp vụ Storefront sang `App\Services\StorefrontCatalogService` kết hợp `CatalogFilterRequest` và `SearchSuggestionRequest`; `StorefrontController` chỉ điều phối MVC mỏng, giữ nguyên toàn bộ URL, JSON suggestions contract và UI Freeze.
+- Menu danh mục cache 10 phút + memoize trong request qua View Composer; trang chủ cache 5 phút với tổng hợp bán chạy trong SQL và eager load `primaryImage`; catalog validate `min_price <= max_price` và whitelist `sort`/`per_page`; search/suggestions gắn `throttle:catalog-search` và escape `%`, `_`, `\`; trang chi tiết sản phẩm ẩn trả `404`, đọc `stock` trực tiếp từ DB, phân trang đánh giá kèm `user:id,name` và tải 4 sản phẩm liên quan trong 1 query.
+- Bằng chứng kiểm chứng: `php artisan test` đạt **13/13 tests (121 assertions)** trên MySQL `furniture_test`, `./vendor/bin/pint --test` **PASS (47 files)**, `npm run build` **PASS**.
+- Việc còn mở của TV1: TASK 4 (Dashboard, Báo cáo & CSV), TASK 5 (Trang công khai & Newsletter), TASK 6 (Admin Catalog & `CouponService`), TASK 7 & 8 (Full test suite/RBAC matrix & nghiệm thu CI/CD + Cloud Run).
+
+## 2026-12-09 — TV1 hoàn tất TASK 4 (Dashboard, Báo cáo & CSV) và TASK 5 (Trang công khai & Newsletter)
+
+- Nâng cấp `RevenueCalculationService` sang truy vấn tổng hợp thuần MySQL (subquery hoàn tiền gom theo `order_id`, đổi khoảng lọc `Asia/Ho_Chi_Minh` sang timezone lưu trữ và gom tháng bằng `CONVERT_TZ` tương thích `ONLY_FULL_GROUP_BY`, không nạp toàn bộ đơn hàng vào RAM).
+- Bổ sung `RevenueReportFilterRequest` (validate khoảng ngày <= 366 ngày), `RevenueReportPolicy` (Gate `reports.view`, `reports.export`), `CsvSanitizer` (prefix `'` cho `=`, `+`, `-`, `@`), `throttle:export`, ghi audit log và streaming CSV qua `streamDownload` + `cursor()` có UTF-8 BOM; `DashboardController` cache KPI TTL 5 phút qua `CacheKeys`.
+- Tách các Closure thuộc phạm vi TV1 trong `routes/web.php` sang `PublicPageController` (`/about`, `/contact`, `/terms`, `/return-policy`), `NewsletterController` (`/newsletter/subscribe` với `SubscribeNewsletterRequest`, bảng `newsletter_subscribers`, honeypot, `throttle:newsletter`, PRG, chống dò email trùng) và `DashboardController@redirectRoot` (`/admin`); giữ nguyên route đang hoạt động của TV2/TV3.
+- Chuẩn hóa `phpunit.xml` bổ sung `<server>` song song `<env force="true">` để `$_SERVER['APP_ENV'] = 'testing'` luôn hiệu lực bên trong Docker container (`docker compose exec app php artisan test`).
+- Bằng chứng kiểm chứng: `php artisan test` đạt **19/19 tests (174 assertions)** trên MySQL `furniture_test`, `./vendor/bin/pint --test` **PASS (57 files)**, `php artisan route:list` **68 routes**.
+- Việc còn mở của TV1: TASK 6 (Admin Sản phẩm, Danh mục, Mã giảm giá & `CouponService`), TASK 7 & 8 (Full test suite/RBAC matrix & hoàn thiện CI/CD + Cloud Run).
+
+## 2026-12-10 — TV1 hoàn tất TASK 6 (Admin Sản phẩm, Danh mục, Mã giảm giá & CouponService)
+
+- Thay toàn bộ các màn `admin.placeholder` của `/admin/products*`, `/admin/categories*`, `/admin/vouchers*` bằng CRUD thật (`Admin\ProductController`, `Admin\CategoryController`, `Admin\VoucherController`) dưới `auth`, `active`, `admin`, `throttle:admin-write`, `CategoryPolicy`/`ProductPolicy`/`CouponPolicy` và `Save*Request` (`Rule::unique()->ignore(...)`), phân trang 15 trên layout `layouts.admin`.
+- Bàn giao `App\Services\CouponService` (`validateAndCalculate`, `redeemInTransaction` có `lockForUpdate()`) thao tác trên bảng `coupons` cho TV2 tích hợp giỏ hàng & checkout.
+- `AdminCatalogService` xử lý tự sinh slug duy nhất, chặn xóa danh mục còn sản phẩm, bảo vệ không xóa cứng sản phẩm đã có `order_items`, upload nhiều ảnh (`jpg,jpeg,png,webp`, cấm SVG/ảnh giả, làm sạch EXIF qua GD, lưu file trước transaction / xóa khi lỗi / xóa ảnh cũ sau commit), xóa cache Storefront (`CacheKeys::storefrontKeys()`), ghi audit log, và tách cầu nối `StockService::adjustByAdmin(...)` / `product_stock_movements` (`admin_adjustment` có `lockForUpdate()`).
+- Bằng chứng kiểm chứng: `php artisan test` đạt **23/23 tests (242 assertions)** trên MySQL `furniture_test`, `./vendor/bin/pint --test` **PASS (69 files)**, `php artisan route:list` **80 routes**.
+- Việc còn mở của TV1: TASK 7 & TASK 8 (Tổng kết full Unit/Feature/RBAC Matrix + hoàn thiện CI audit, `Dockerfile.production` và `deploy-gcp.yml` cho Google Cloud Run).
+
+## 2026-12-10 — TV1 hoàn tất TASK 7 & TASK 8 (Kiểm thử tổng thể, Ma trận RBAC, CI/CD & Cloud Run Readiness)
+
+- Mở rộng bộ kiểm thử của TV1 lên **30 tests (412 assertions)** trên MySQL 8.0 `furniture_test`: thêm `CouponServiceUnitTest`, `RevenueCalculationServiceUnitTest` (chứng minh không nhân đôi doanh thu gộp khi một đơn có nhiều yêu cầu hoàn tiền), `NewsletterRateLimitTest` (`HTTP 429`), và `Tv1RbacMatrixTest` kiểm chứng allow/deny cho cả 4 đối tượng (`guest`, `customer` active, `admin` bị khóa, `admin` active) trên toàn bộ 20 endpoint của TV1.
+- Nâng cấp `.github/workflows/ci.yml` tích hợp `composer audit --no-interaction`, `npm audit --audit-level=high`, và job `docker-production-build` kiểm chứng `Dockerfile.production` (multi-stage Apache + PHP 8.3 + OPcache lắng nghe `${PORT:-8080}`, không chạy `php artisan serve`, không chứa `.env`).
+- Tạo `.dockerignore`, cập nhật `.gitignore` chặn `gha-creds-*.json`, và bàn giao `.github/workflows/deploy-gcp.yml` (xác thực Google Cloud qua OIDC / Workload Identity Federation, cổng duyệt `production` GitHub Environment, chỉ chạy từ `main` sau khi `CI` xanh, có chốt chặn an toàn khi chưa cấp tài nguyên tính phí).
+- Toàn bộ 8/8 mục công việc của Thành viên 1 trong `PROMPT_BE_FURNITURESHOP_V3.docx` đã hoàn tất và được ghi nhận đầy đủ bằng chứng.

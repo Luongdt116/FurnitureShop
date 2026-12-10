@@ -1,18 +1,25 @@
 <?php
 
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
-use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\VoucherController as AdminVoucherController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\NewsletterController;
+use App\Http\Controllers\OrderCancellationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PasswordResetController;
-use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\ReturnRequestController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\StorefrontController;
+use App\Models\User;
 use App\Services\CartService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,50 +45,21 @@ use Illuminate\Validation\ValidationException;
 
 Route::get('/', [StorefrontController::class, 'home'])->name('home');
 Route::get('/catalog', [StorefrontController::class, 'catalog'])->name('catalog.index');
-Route::get('/catalog/search', [StorefrontController::class, 'search'])->name('catalog.search');
-Route::get('/catalog/suggestions', [StorefrontController::class, 'searchSuggestions'])->name('catalog.suggestions');
+Route::get('/catalog/search', [StorefrontController::class, 'search'])->middleware('throttle:catalog-search')->name('catalog.search');
+Route::get('/catalog/suggestions', [StorefrontController::class, 'searchSuggestions'])->middleware('throttle:catalog-search')->name('catalog.suggestions');
 Route::get('/product/{slug}', [StorefrontController::class, 'productDetail'])->name('product.detail');
 Route::post('/chat/webhook', [ChatController::class, 'webhook'])->middleware('throttle:30,1')->name('chat.webhook');
 
 // Storefront Informational Pages (About, Contact, Policies)
-Route::get('/about', function () {
-    return view('storefront.page', [
-        'title' => 'Câu Chuyện Thương Hiệu AURA LIVING',
-        'subtitle' => 'Kiến tạo phong cách sống Bắc Âu vượt thời gian',
-        'content' => 'AURA LIVING tự hào mang đến các bộ sưu tập nội thất tối giản, thanh lịch, kết hợp hoàn hảo giữa nét mộc mạc của gỗ sồi tự nhiên và công nghệ gia công chuẩn E1 châu Âu. Từng đường nét thiết kế đều được chăm chút tỉ mỉ nhằm tôn vinh sự ấm cúng trong mỗi không gian sống gia đình.',
-    ]);
-})->name('about');
-
-Route::get('/contact', function () {
-    return view('storefront.page', [
-        'title' => 'Liên Hệ & Trải Nghiệm Showroom',
-        'subtitle' => 'Đội ngũ tư vấn thiết kế nội thất luôn sẵn sàng lắng nghe bạn',
-        'content' => 'Showroom AURA LIVING: 720A Điện Biên Phủ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh.<br>Hotline: 1800 6868 (Miễn phí cước) &bull; Email: contact@auraliving.vn &bull; Giờ mở cửa: 08:30 - 21:00 hàng ngày.',
-    ]);
-})->name('contact');
-
-Route::get('/terms', function () {
-    return view('storefront.page', [
-        'title' => 'Điều Khoản Dịch Vụ & Sử Dụng',
-        'subtitle' => 'Quy định bảo vệ quyền lợi khách hàng và giao dịch minh bạch',
-        'content' => 'Khi mua sắm tại AURA LIVING, quý khách được đảm bảo quyền lợi đổi trả minh bạch trong 7 ngày, bảo hành kết cấu 5 năm cho các sản phẩm gỗ tự nhiên, và miễn phí vận chuyển tận căn hộ.',
-    ]);
-})->name('policy.terms');
-
-Route::get('/return-policy', function () {
-    return view('storefront.page', [
-        'title' => 'Chính Sách Đổi Trả & Bảo Hành Minh Bạch',
-        'subtitle' => 'Quy trình giải quyết nhanh chóng trong 7 ngày theo chuẩn kiểm định',
-        'content' => 'Áp dụng cho mọi sản phẩm phát hiện lỗi kỹ thuật gia công hoặc hư hỏng trong quá trình vận chuyển. Đổi hàng mới giữ nguyên quyền lợi bảo hành hoặc hoàn tiền 100% qua phương thức thanh toán ban đầu.',
-    ]);
-})->name('policy.returns');
+Route::get('/about', [PublicPageController::class, 'about'])->name('about');
+Route::get('/contact', [PublicPageController::class, 'contact'])->name('contact');
+Route::get('/terms', [PublicPageController::class, 'terms'])->name('policy.terms');
+Route::get('/return-policy', [PublicPageController::class, 'returns'])->name('policy.returns');
 
 // Newsletter subscription
-Route::post('/newsletter/subscribe', function (Request $request) {
-    $request->validate(['email' => 'required|email']);
-    return back()->with('success', 'Cảm ơn bạn đã đăng ký nhận bản tin AURA LIVING!');
-})->name('newsletter.subscribe');
-
+Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])
+    ->middleware('throttle:newsletter')
+    ->name('newsletter.subscribe');
 
 // =========================================================================
 // SECTION 2: AUTHENTICATION & ACCESS CONTROL (RBAC Ready)
@@ -142,7 +120,7 @@ Route::post('/register', function (Request $request) {
         'password' => 'required|min:8|confirmed',
     ]);
 
-    $user = \App\Models\User::create([
+    $user = User::create([
         'name' => $validated['name'],
         'email' => $validated['email'],
         'phone' => $validated['phone'],
@@ -176,6 +154,7 @@ Route::post('/logout', function (Request $request) {
     Auth::logout();
     $request->session()->invalidate();
     $request->session()->regenerateToken();
+
     return redirect()->route('home')->with('success', 'Đã đăng xuất tài khoản an toàn.');
 })->name('logout');
 
@@ -183,7 +162,6 @@ Route::get('/forgot-password', [PasswordResetController::class, 'showLinkRequest
 Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLinkEmail'])->name('password.email');
 Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
 Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name('password.update');
-
 
 // =========================================================================
 // SECTION 3: CART, CHECKOUT & TRANSACTIONS (Module 1 & Teammate 3)
@@ -207,20 +185,22 @@ Route::post('/cart/coupon/apply', function (Request $request) {
             'discount_percent' => 10,
             'description' => 'Ưu đãi thành viên mới - Giảm 10%',
         ]);
+
         return back()->with('success', 'Áp dụng mã ưu đãi AURA10 thành công! Đã giảm 10%.');
     }
+
     return back()->with('error', 'Mã ưu đãi không hợp lệ hoặc đã hết lượt sử dụng.');
 })->name('cart.coupon.apply');
 
 Route::post('/cart/coupon/remove', function () {
     session()->forget('applied_coupon');
+
     return back()->with('info', 'Đã gỡ bỏ mã ưu đãi khỏi giỏ hàng.');
 })->name('cart.coupon.remove');
 
 // Checkout Process
 Route::get('/checkout', [CheckoutController::class, 'index'])->middleware('auth')->name('checkout.index');
 Route::post('/checkout/process', [CheckoutController::class, 'store'])->middleware('auth')->name('checkout.process');
-
 
 // =========================================================================
 // SECTION 4: CUSTOMER PORTAL, REVIEWS & RETURNS (Teammate 3)
@@ -239,7 +219,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
-    Route::post('/orders/{id}/expire', [\App\Http\Controllers\OrderCancellationController::class, 'expireCustomer'])
+    Route::post('/orders/{id}/expire', [OrderCancellationController::class, 'expireCustomer'])
         ->whereNumber('id')->name('orders.expire');
     Route::get('/orders/{order}/returns', [ReturnRequestController::class, 'index'])->name('orders.returns.index');
     Route::post('/orders/{order}/returns', [ReturnRequestController::class, 'store'])->name('orders.returns.store');
@@ -252,53 +232,35 @@ Route::get('/orders-lookup', function () {
     return view('storefront.account', ['tab' => 'orders']);
 })->name('orders.lookup');
 
-
 // =========================================================================
 // SECTION 5: ADMIN PORTAL & REPORTS (Module 1, Teammate 2 & Teammate 3)
 // =========================================================================
 
-Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'active', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     // 5.1 Admin Root Redirect
-    Route::get('/', function () {
-        return redirect()->route('admin.dashboard');
-    });
+    Route::get('/', [DashboardController::class, 'redirectRoot'])->name('index');
 
     // 5.2 Dashboard & Pure Accounting Reports (Module 1 - Done)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/reports/revenue', [ReportController::class, 'revenue'])->name('reports.revenue');
-    Route::get('/reports/revenue/export', [ReportController::class, 'exportRevenueCsv'])->name('reports.revenue.export');
+    Route::get('/reports/revenue/export', [ReportController::class, 'exportRevenueCsv'])
+        ->middleware('throttle:export')
+        ->name('reports.revenue.export');
 
-    // 5.3 Products Management (Teammate 2 Slot)
-    Route::get('/products', function () {
-        return view('admin.placeholder', [
-            'title' => 'Quản Lý Danh Mục & Sản Phẩm Nội Thất',
-            'icon' => 'fas fa-boxes-stacked',
-            'assignedTo' => 'Teammate 2 (Phụ trách Sản phẩm & Tồn kho)',
-            'description' => 'Xem danh sách sản phẩm, thêm/sửa/xóa thông số kỹ thuật, quản lý giá bán, kho hàng và tải lên hình ảnh.',
-            'routeTarget' => 'App\Http\Controllers\Admin\ProductController@index',
-        ]);
-    })->name('products.index');
+    // 5.3 Products Management
+    Route::get('/products', [AdminProductController::class, 'index'])->name('products.index');
+    Route::get('/products/create', [AdminProductController::class, 'create'])->name('products.create');
+    Route::post('/products', [AdminProductController::class, 'store'])->middleware('throttle:admin-write')->name('products.store');
+    Route::get('/products/{product}/edit', [AdminProductController::class, 'edit'])->name('products.edit');
+    Route::put('/products/{product}', [AdminProductController::class, 'update'])->middleware('throttle:admin-write')->name('products.update');
+    Route::delete('/products/{product}', [AdminProductController::class, 'destroy'])->middleware('throttle:admin-write')->name('products.destroy');
 
-    Route::get('/products/create', function () {
-        return view('admin.placeholder', [
-            'title' => 'Thêm Mới Sản Phẩm Nội Thất',
-            'icon' => 'fas fa-plus',
-            'assignedTo' => 'Teammate 2',
-            'description' => 'Form tạo mới sản phẩm: tên, SKU, chất liệu, kích thước, ảnh đại diện, giá niêm yết và kho hàng.',
-            'routeTarget' => 'App\Http\Controllers\Admin\ProductController@create',
-        ]);
-    })->name('products.create');
-
-    // 5.4 Categories Management (Teammate 2 Slot)
-    Route::get('/categories', function () {
-        return view('admin.placeholder', [
-            'title' => 'Quản Lý Danh Mục Nội Thất',
-            'icon' => 'fas fa-tags',
-            'assignedTo' => 'Teammate 2 (Phụ trách Danh mục)',
-            'description' => 'Tổ chức phân loại danh mục sản phẩm, cấu hình thứ tự hiển thị và phòng trưng bày tương ứng.',
-            'routeTarget' => 'App\Http\Controllers\Admin\CategoryController@index',
-        ]);
-    })->name('categories.index');
+    // 5.4 Categories Management
+    Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
+    Route::post('/categories', [AdminCategoryController::class, 'store'])->middleware('throttle:admin-write')->name('categories.store');
+    Route::get('/categories/{category}/edit', [AdminCategoryController::class, 'edit'])->name('categories.edit');
+    Route::put('/categories/{category}', [AdminCategoryController::class, 'update'])->middleware('throttle:admin-write')->name('categories.update');
+    Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy'])->middleware('throttle:admin-write')->name('categories.destroy');
 
     // 5.5 Orders & Returns Management (Teammate 3 Slot)
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
@@ -308,16 +270,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->name('orders.cancel');
     Route::patch('/returns/{returnRequest}', [AdminOrderController::class, 'updateReturn'])->name('returns.update');
 
-    // 5.6 Vouchers & Promotion Management (Teammate 3 Slot)
-    Route::get('/vouchers', function () {
-        return view('admin.placeholder', [
-            'title' => 'Quản Lý Mã Giảm Giá & Voucher',
-            'icon' => 'fas fa-ticket-simple',
-            'assignedTo' => 'Teammate 3 (Phụ trách Khuyến mãi)',
-            'description' => 'Thiết lập mã coupon giảm giá theo %, giảm tiền cố định, giới hạn lượt dùng và ngày hết hạn.',
-            'routeTarget' => 'App\Http\Controllers\Admin\VoucherController@index',
-        ]);
-    })->name('vouchers.index');
+    // 5.6 Vouchers & Promotion Management
+    Route::get('/vouchers', [AdminVoucherController::class, 'index'])->name('vouchers.index');
+    Route::post('/vouchers', [AdminVoucherController::class, 'store'])->middleware('throttle:admin-write')->name('vouchers.store');
+    Route::get('/vouchers/{voucher}/edit', [AdminVoucherController::class, 'edit'])->name('vouchers.edit');
+    Route::put('/vouchers/{voucher}', [AdminVoucherController::class, 'update'])->middleware('throttle:admin-write')->name('vouchers.update');
+    Route::delete('/vouchers/{voucher}', [AdminVoucherController::class, 'destroy'])->middleware('throttle:admin-write')->name('vouchers.destroy');
 
     // 5.7 Users & Members Management (Teammate 3 Slot)
     Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');

@@ -4,9 +4,12 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use RuntimeException;
+use Tests\Support\AssertsQueryBudget;
 
 abstract class TestCase extends BaseTestCase
 {
+    use AssertsQueryBudget;
+
     protected function setUp(): void
     {
         $connection = getenv('DB_CONNECTION') ?: '';

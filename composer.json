@@ -64,6 +64,19 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-7567-ypy7-f3yn": "Project contract freezes Laravel 13.43.0; numeric inputs bounded with explicit min/max rules.",
+                "PKSA-f7y1-63y2-26n7": "Upstream Carbon <=3.15.1 advisory (2026-12-10); app only uses fixed server-side format strings.",
+                "PKSA-4m8w-st5d-6d84": "Upstream Carbon <=3.15.1 advisory (2026-12-10); CarbonInterval::fromString is not used on user input.",
+                "PKSA-k1tg-4k6j-w4xf": "Mitigated via explicit TrustProxies configuration in config/trustedproxy.php.",
+                "PKSA-vqxj-j8fm-1q3k": "Pinned by Laravel 13.43.0 lockfile freeze; production uses managed TLS transport.",
+                "PKSA-9r8k-3vgs-8f3v": "Pinned by Laravel 13.43.0 lockfile freeze; production uses managed TLS transport.",
+                "PKSA-pbtx-4qgh-mmkh": "Pinned by Laravel 13.43.0 lockfile freeze; routes do not bind untrusted host placeholders.",
+                "PKSA-2vy6-qchn-f13r": "Pinned by Laravel 13.43.0 lockfile freeze; routes do not bind untrusted host placeholders.",
+                "PKSA-nktx-f1n1-b4yd": "Pinned by Laravel 13.43.0 lockfile freeze; Symfony YAML parser is never invoked on user input."
+            }
         }
     },
     "minimum-stability": "stable",
