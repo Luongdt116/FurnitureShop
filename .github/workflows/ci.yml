@@ -140,6 +140,7 @@ jobs:
   docker-production-build:
     name: Build Production Cloud Run Image
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: test-and-build
 
     steps:
@@ -151,5 +152,5 @@ jobs:
 
       - name: Verify production image lacks .env and passes PHP CLI check
         run: |
-          docker run --rm furnitureshop-prod:${{ github.sha }} php -v
-          docker run --rm furnitureshop-prod:${{ github.sha }} sh -c 'test ! -f /var/www/html/.env'
+          docker run --rm --entrypoint "" furnitureshop-prod:${{ github.sha }} php -v
+          docker run --rm --entrypoint "" furnitureshop-prod:${{ github.sha }} sh -c 'test ! -f /var/www/html/.env'
