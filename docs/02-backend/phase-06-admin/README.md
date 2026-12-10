@@ -30,3 +30,19 @@ Giữ nguyên scope/contract ở phần trên. Khi một task được mapping v
   - `docker exec furniture_app ./vendor/bin/pint --test ...`: **PASS (57 files)**.
 - Còn thiếu hoặc blocker: không có.
 - Bước tiếp theo / thành viên phụ thuộc: chuyển sang TASK 6 (Admin CRUD Sản phẩm, Danh mục, Mã giảm giá & `CouponService`).
+
+## 2026-12-10 — TV1 / TASK 6: Admin sản phẩm, danh mục và coupons — Đạt
+
+- File tạo mới:
+  - `app/Services/CouponService.php`, `app/Services/AdminCatalogService.php`
+  - `app/Policies/CategoryPolicy.php`, `ProductPolicy.php`, `CouponPolicy.php`
+  - `app/Http/Requests/Admin/SaveCategoryRequest.php`, `SaveProductRequest.php`, `SaveCouponRequest.php`
+  - `app/Http/Controllers/Admin/CategoryController.php`, `ProductController.php`, `VoucherController.php`
+  - `resources/views/admin/categories/index.blade.php`, `admin/products/index.blade.php`, `admin/products/form.blade.php`, `admin/vouchers/index.blade.php`
+  - `tests/Feature/Admin/AdminCatalogAndCouponTest.php`
+- File đã sửa: `routes/web.php`, `app/Providers/AppServiceProvider.php`, `.github/workflows/ci.yml`.
+- Luồng MVC thực tế: `/admin/{categories,products,vouchers}*` → `auth`, `active`, `admin`, `throttle:admin-write` → `Save*Request` → `CategoryPolicy`/`ProductPolicy`/`CouponPolicy` → Controller → `AdminCatalogService` / `CouponService` (transaction, `lockForUpdate()`, chặn xóa danh mục còn sản phẩm, không xóa cứng sản phẩm đã có đơn, upload nhiều ảnh cấm SVG + làm sạch EXIF qua GD, xóa cache Storefront, ghi audit log) → Blade `layouts.admin` (phân trang 15).
+- Route/schema/service contract thay đổi: thay toàn bộ placeholder Admin Catalog/Vouchers bằng CRUD routes chuẩn; bàn giao `CouponService::validateAndCalculate(...)` và `CouponService::redeemInTransaction(...)` cho TV2; tách rõ cầu nối `StockService::adjustByAdmin(...)` / `product_stock_movements` (`admin_adjustment`).
+- Đã xác minh: `php artisan test` đạt **23 passed (242 assertions)** trên MySQL `furniture_test`, `./vendor/bin/pint --test` **PASS (69 files)**, `php artisan route:list` **80 routes**.
+- Còn thiếu hoặc blocker: không có.
+- Bước tiếp theo / thành viên phụ thuộc: chuyển sang TASK 7 & TASK 8 (tổng kết full bộ Unit/Feature/RBAC Matrix + hoàn thiện CI audit, `Dockerfile.production` và `deploy-gcp.yml`).

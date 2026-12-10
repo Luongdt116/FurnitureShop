@@ -2,6 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\Category;
+use App\Models\Coupon;
+use App\Models\Product;
+use App\Policies\CategoryPolicy;
+use App\Policies\CouponPolicy;
+use App\Policies\ProductPolicy;
 use App\Policies\RevenueReportPolicy;
 use App\Services\StorefrontCatalogService;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -68,6 +74,9 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('reports.view', [RevenueReportPolicy::class, 'view']);
         Gate::define('reports.export', [RevenueReportPolicy::class, 'export']);
+        Gate::policy(Category::class, CategoryPolicy::class);
+        Gate::policy(Product::class, ProductPolicy::class);
+        Gate::policy(Coupon::class, CouponPolicy::class);
 
         $this->configureRateLimiting();
     }

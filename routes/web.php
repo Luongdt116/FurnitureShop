@@ -1,10 +1,13 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Admin\VoucherController as AdminVoucherController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CheckoutController;
@@ -244,37 +247,20 @@ Route::middleware(['auth', 'active', 'admin'])->prefix('admin')->name('admin.')-
         ->middleware('throttle:export')
         ->name('reports.revenue.export');
 
-    // 5.3 Products Management (Teammate 2 Slot)
-    Route::get('/products', function () {
-        return view('admin.placeholder', [
-            'title' => 'Quản Lý Danh Mục & Sản Phẩm Nội Thất',
-            'icon' => 'fas fa-boxes-stacked',
-            'assignedTo' => 'Teammate 2 (Phụ trách Sản phẩm & Tồn kho)',
-            'description' => 'Xem danh sách sản phẩm, thêm/sửa/xóa thông số kỹ thuật, quản lý giá bán, kho hàng và tải lên hình ảnh.',
-            'routeTarget' => 'App\Http\Controllers\Admin\ProductController@index',
-        ]);
-    })->name('products.index');
+    // 5.3 Products Management
+    Route::get('/products', [AdminProductController::class, 'index'])->name('products.index');
+    Route::get('/products/create', [AdminProductController::class, 'create'])->name('products.create');
+    Route::post('/products', [AdminProductController::class, 'store'])->middleware('throttle:admin-write')->name('products.store');
+    Route::get('/products/{product}/edit', [AdminProductController::class, 'edit'])->name('products.edit');
+    Route::put('/products/{product}', [AdminProductController::class, 'update'])->middleware('throttle:admin-write')->name('products.update');
+    Route::delete('/products/{product}', [AdminProductController::class, 'destroy'])->middleware('throttle:admin-write')->name('products.destroy');
 
-    Route::get('/products/create', function () {
-        return view('admin.placeholder', [
-            'title' => 'Thêm Mới Sản Phẩm Nội Thất',
-            'icon' => 'fas fa-plus',
-            'assignedTo' => 'Teammate 2',
-            'description' => 'Form tạo mới sản phẩm: tên, SKU, chất liệu, kích thước, ảnh đại diện, giá niêm yết và kho hàng.',
-            'routeTarget' => 'App\Http\Controllers\Admin\ProductController@create',
-        ]);
-    })->name('products.create');
-
-    // 5.4 Categories Management (Teammate 2 Slot)
-    Route::get('/categories', function () {
-        return view('admin.placeholder', [
-            'title' => 'Quản Lý Danh Mục Nội Thất',
-            'icon' => 'fas fa-tags',
-            'assignedTo' => 'Teammate 2 (Phụ trách Danh mục)',
-            'description' => 'Tổ chức phân loại danh mục sản phẩm, cấu hình thứ tự hiển thị và phòng trưng bày tương ứng.',
-            'routeTarget' => 'App\Http\Controllers\Admin\CategoryController@index',
-        ]);
-    })->name('categories.index');
+    // 5.4 Categories Management
+    Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
+    Route::post('/categories', [AdminCategoryController::class, 'store'])->middleware('throttle:admin-write')->name('categories.store');
+    Route::get('/categories/{category}/edit', [AdminCategoryController::class, 'edit'])->name('categories.edit');
+    Route::put('/categories/{category}', [AdminCategoryController::class, 'update'])->middleware('throttle:admin-write')->name('categories.update');
+    Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy'])->middleware('throttle:admin-write')->name('categories.destroy');
 
     // 5.5 Orders & Returns Management (Teammate 3 Slot)
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
@@ -284,16 +270,12 @@ Route::middleware(['auth', 'active', 'admin'])->prefix('admin')->name('admin.')-
     Route::post('/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->name('orders.cancel');
     Route::patch('/returns/{returnRequest}', [AdminOrderController::class, 'updateReturn'])->name('returns.update');
 
-    // 5.6 Vouchers & Promotion Management (Teammate 3 Slot)
-    Route::get('/vouchers', function () {
-        return view('admin.placeholder', [
-            'title' => 'Quản Lý Mã Giảm Giá & Voucher',
-            'icon' => 'fas fa-ticket-simple',
-            'assignedTo' => 'Teammate 3 (Phụ trách Khuyến mãi)',
-            'description' => 'Thiết lập mã coupon giảm giá theo %, giảm tiền cố định, giới hạn lượt dùng và ngày hết hạn.',
-            'routeTarget' => 'App\Http\Controllers\Admin\VoucherController@index',
-        ]);
-    })->name('vouchers.index');
+    // 5.6 Vouchers & Promotion Management
+    Route::get('/vouchers', [AdminVoucherController::class, 'index'])->name('vouchers.index');
+    Route::post('/vouchers', [AdminVoucherController::class, 'store'])->middleware('throttle:admin-write')->name('vouchers.store');
+    Route::get('/vouchers/{voucher}/edit', [AdminVoucherController::class, 'edit'])->name('vouchers.edit');
+    Route::put('/vouchers/{voucher}', [AdminVoucherController::class, 'update'])->middleware('throttle:admin-write')->name('vouchers.update');
+    Route::delete('/vouchers/{voucher}', [AdminVoucherController::class, 'destroy'])->middleware('throttle:admin-write')->name('vouchers.destroy');
 
     // 5.7 Users & Members Management (Teammate 3 Slot)
     Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');

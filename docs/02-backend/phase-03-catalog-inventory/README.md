@@ -31,3 +31,32 @@ Giữ nguyên scope/contract ở phần trên. Khi một task được mapping v
   - `npm run build`: **PASS**.
 - Còn thiếu hoặc blocker: Admin CRUD `/admin/products*`, `/admin/categories*`, `/admin/vouchers*` và `CouponService` thuộc TASK 6.
 - Bước tiếp theo / thành viên phụ thuộc: chuyển sang TASK 4 (Dashboard, Báo cáo & Xuất CSV) và TASK 5 (Trang công khai & Newsletter).
+
+## 2026-12-10 — TV1 / TASK 6: Admin sản phẩm, danh mục và coupons — Đạt
+
+- File tạo mới:
+  - `app/Services/CouponService.php`
+  - `app/Services/AdminCatalogService.php`
+  - `app/Policies/CategoryPolicy.php`, `app/Policies/ProductPolicy.php`, `app/Policies/CouponPolicy.php`
+  - `app/Http/Requests/Admin/SaveCategoryRequest.php`, `SaveProductRequest.php`, `SaveCouponRequest.php`
+  - `app/Http/Controllers/Admin/CategoryController.php`, `ProductController.php`, `VoucherController.php`
+  - `resources/views/admin/categories/index.blade.php`
+  - `resources/views/admin/products/index.blade.php`, `resources/views/admin/products/form.blade.php`
+  - `resources/views/admin/vouchers/index.blade.php`
+  - `tests/Feature/Admin/AdminCatalogAndCouponTest.php`
+- File đã sửa:
+  - `routes/web.php` (thay toàn bộ `admin.placeholder` của `/admin/products*`, `/admin/categories*`, `/admin/vouchers*` bằng CRUD thật dưới `auth`, `active`, `admin` và `throttle:admin-write`)
+  - `app/Providers/AppServiceProvider.php` (đăng ký `Gate::policy` cho `Category`, `Product`, `Coupon`)
+  - `.github/workflows/ci.yml` (bổ sung các controller/service mới vào bước kiểm tra Pint)
+- Luồng MVC thực tế:
+  - `/admin/categories*`, `/admin/products*`, `/admin/vouchers*` → `auth`, `active`, `admin`, `throttle:admin-write` → `Save*Request` (`$request->validated()`, `Rule::unique()->ignore(...)`) → `Gate::authorize` (`CategoryPolicy` / `ProductPolicy` / `CouponPolicy`) → Admin Controller → `AdminCatalogService` / `CouponService` (transaction, `lockForUpdate()`, upload ảnh làm sạch EXIF trước transaction / dọn file khi lỗi / xóa ảnh cũ sau commit, xóa `CacheKeys::storefrontKeys()`, ghi audit log) → Blade `layouts.admin` (phân trang 15) & PRG redirect.
+- Route/schema/service contract thay đổi:
+  - Bổ sung CRUD routes cho `admin.categories.{index,store,edit,update,destroy}`, `admin.products.{index,create,store,edit,update,destroy}`, `admin.vouchers.{index,store,edit,update,destroy}` (giữ nguyên các tên route gốc `admin.products.index`, `admin.products.create`, `admin.categories.index`, `admin.vouchers.index`).
+  - Bàn giao `App\Services\CouponService` (`normalizeCode`, `validateAndCalculate`, `redeemInTransaction` có `lockForUpdate()`) cho TV2 gọi trong giỏ hàng/checkout.
+  - Điểm tích hợp tồn kho: `AdminCatalogService::adjustProductStockInTransaction()` tự động gọi `App\Services\StockService::adjustByAdmin(...)` khi TV2 bàn giao class này; trong thời gian chờ tích hợp, khóa dòng sản phẩm bằng `lockForUpdate()` và ghi nhận biến động `admin_adjustment` (`in`/`out`) vào `product_stock_movements`.
+- Đã xác minh:
+  - `docker exec furniture_app php artisan test`: **23 passed (242 assertions)** trên MySQL `furniture_test`.
+  - `docker exec furniture_app ./vendor/bin/pint --test ...`: **PASS (69 files)**.
+  - `docker exec furniture_app php artisan route:list`: **80 routes** (không còn màn hình placeholder nào).
+- Còn thiếu hoặc blocker: không có.
+- Bước tiếp theo / thành viên phụ thuộc: TV2 có thể tích hợp `CouponService` thay mã hardcode `AURA10`; TV1 chuyển sang TASK 7 & TASK 8 (tổng kết full bộ Unit/Feature/RBAC Matrix + hoàn thiện CI audit, `Dockerfile.production` và `deploy-gcp.yml`).

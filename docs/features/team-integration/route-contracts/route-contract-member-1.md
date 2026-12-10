@@ -127,3 +127,33 @@ The widget submits to the existing `POST /chat/webhook`; TV3 owns the request ch
 ### Gemini credentials and request setup
 
 Store `GEMINI_API_KEY`, configurable `GEMINI_MODEL`, `GEMINI_BASE_URL` (default `https://generativelanguage.googleapis.com/v1beta`) and bounded token/timeout settings in Laravel config via `config/services.php`. Local secrets belong only in ignored `.env`; `.env.example` has empty placeholders. Production reads the key from Secret Manager. Call `POST {base_url}/models/{model}:generateContent` server-side with `x-goog-api-key`; do not use this key as a customer Bearer token. The browser sends only the app's existing session/CSRF credentials to `/chat/webhook`. The team must verify the selected model, API enablement, project quota/rate limits and billing before enabling the feature. Never log the key, raw prompt, PII or conversation text; log only safe status/latency/error codes and token usage metadata when available.
+
+## Admin catalog, categories, and coupons contract (2026-12-10 — TV1 TASK 6)
+
+All Admin Catalog & Coupon endpoints run under `middleware(['auth', 'active', 'admin'])`, dedicated Policies (`CategoryPolicy`, `ProductPolicy`, `CouponPolicy`), FormRequests, and `throttle:admin-write` on state-changing routes:
+
+| Method | URL | Route name | Controller action | Purpose |
+| --- | --- | --- | --- | --- |
+| GET | `/admin/categories` | `admin.categories.index` | `Admin\CategoryController@index` | Paginated (15) category management |
+| POST | `/admin/categories` | `admin.categories.store` | `Admin\CategoryController@store` | Create category, unique slug, flush `CacheKeys::storefrontKeys()` |
+| GET | `/admin/categories/{category}/edit` | `admin.categories.edit` | `Admin\CategoryController@edit` | Edit category form |
+| PUT | `/admin/categories/{category}` | `admin.categories.update` | `Admin\CategoryController@update` | Update category, flush storefront cache |
+| DELETE | `/admin/categories/{category}` | `admin.categories.destroy` | `Admin\CategoryController@destroy` | Soft-delete empty category; reject when products exist |
+| GET | `/admin/products` | `admin.products.index` | `Admin\ProductController@index` | Paginated (15) product list & filters |
+| GET | `/admin/products/create` | `admin.products.create` | `Admin\ProductController@create` | Create product form |
+| POST | `/admin/products` | `admin.products.store` | `Admin\ProductController@store` | Create product, multi-image upload (`jpg,jpeg,png,webp`, no SVG, GD EXIF strip), stock movement |
+| GET | `/admin/products/{product}/edit` | `admin.products.edit` | `Admin\ProductController@edit` | Edit product & gallery |
+| PUT | `/admin/products/{product}` | `admin.products.update` | `Admin\ProductController@update` | Update product, post-commit image cleanup, stock adjustment |
+| DELETE | `/admin/products/{product}` | `admin.products.destroy` | `Admin\ProductController@destroy` | Deactivate (`is_active = false`) if ordered; soft-delete otherwise |
+| GET | `/admin/vouchers` | `admin.vouchers.index` | `Admin\VoucherController@index` | Paginated (15) coupon list (`coupons` table) |
+| POST | `/admin/vouchers` | `admin.vouchers.store` | `Admin\VoucherController@store` | Create uppercase unique coupon |
+| GET | `/admin/vouchers/{voucher}/edit` | `admin.vouchers.edit` | `Admin\VoucherController@edit` | Edit coupon form |
+| PUT | `/admin/vouchers/{voucher}` | `admin.vouchers.update` | `Admin\VoucherController@update` | Update coupon under row lock |
+| DELETE | `/admin/vouchers/{voucher}` | `admin.vouchers.destroy` | `Admin\VoucherController@destroy` | Deactivate & soft-delete coupon |
+
+### Shared service contracts for TV2
+
+- **`App\Services\CouponService`:**
+  - `validateAndCalculate(string $code, float|int|string $subtotal, ?Carbon $at = null): array` — verifies `is_active`, `starts_at`, `ends_at`, `usage_limit`, `min_order_amount` and returns `['coupon', 'coupon_id', 'code', 'discount_type', 'discount_value', 'discount_amount', 'final_subtotal']`.
+  - `redeemInTransaction(string|int $couponCodeOrId, float|int|string $subtotal, ?Carbon $at = null): array` — locks the `coupons` row with `lockForUpdate()`, re-verifies quota, increments `used_count`, and returns the calculated discount array.
+- **Stock adjustment bridge (`AdminCatalogService::adjustProductStockInTransaction`):** delegates automatically to `App\Services\StockService::adjustByAdmin(...)` once TV2 merges `StockService`; until then, locks `products` via `lockForUpdate()` inside the transaction and writes an `admin_adjustment` (`in`/`out`) record to `product_stock_movements`.

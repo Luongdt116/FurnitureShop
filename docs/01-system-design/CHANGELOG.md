@@ -54,3 +54,11 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 - Chuẩn hóa `phpunit.xml` bổ sung `<server>` song song `<env force="true">` để `$_SERVER['APP_ENV'] = 'testing'` luôn hiệu lực bên trong Docker container (`docker compose exec app php artisan test`).
 - Bằng chứng kiểm chứng: `php artisan test` đạt **19/19 tests (174 assertions)** trên MySQL `furniture_test`, `./vendor/bin/pint --test` **PASS (57 files)**, `php artisan route:list` **68 routes**.
 - Việc còn mở của TV1: TASK 6 (Admin Sản phẩm, Danh mục, Mã giảm giá & `CouponService`), TASK 7 & 8 (Full test suite/RBAC matrix & hoàn thiện CI/CD + Cloud Run).
+
+## 2026-12-10 — TV1 hoàn tất TASK 6 (Admin Sản phẩm, Danh mục, Mã giảm giá & CouponService)
+
+- Thay toàn bộ các màn `admin.placeholder` của `/admin/products*`, `/admin/categories*`, `/admin/vouchers*` bằng CRUD thật (`Admin\ProductController`, `Admin\CategoryController`, `Admin\VoucherController`) dưới `auth`, `active`, `admin`, `throttle:admin-write`, `CategoryPolicy`/`ProductPolicy`/`CouponPolicy` và `Save*Request` (`Rule::unique()->ignore(...)`), phân trang 15 trên layout `layouts.admin`.
+- Bàn giao `App\Services\CouponService` (`validateAndCalculate`, `redeemInTransaction` có `lockForUpdate()`) thao tác trên bảng `coupons` cho TV2 tích hợp giỏ hàng & checkout.
+- `AdminCatalogService` xử lý tự sinh slug duy nhất, chặn xóa danh mục còn sản phẩm, bảo vệ không xóa cứng sản phẩm đã có `order_items`, upload nhiều ảnh (`jpg,jpeg,png,webp`, cấm SVG/ảnh giả, làm sạch EXIF qua GD, lưu file trước transaction / xóa khi lỗi / xóa ảnh cũ sau commit), xóa cache Storefront (`CacheKeys::storefrontKeys()`), ghi audit log, và tách cầu nối `StockService::adjustByAdmin(...)` / `product_stock_movements` (`admin_adjustment` có `lockForUpdate()`).
+- Bằng chứng kiểm chứng: `php artisan test` đạt **23/23 tests (242 assertions)** trên MySQL `furniture_test`, `./vendor/bin/pint --test` **PASS (69 files)**, `php artisan route:list` **80 routes**.
+- Việc còn mở của TV1: TASK 7 & TASK 8 (Tổng kết full Unit/Feature/RBAC Matrix + hoàn thiện CI audit, `Dockerfile.production` và `deploy-gcp.yml` cho Google Cloud Run).

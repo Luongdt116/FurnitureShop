@@ -86,8 +86,11 @@ jobs:
             app/Http/Controllers/NewsletterController.php \
             app/Http/Controllers/PublicPageController.php \
             app/Http/Controllers/StorefrontController.php \
+            app/Http/Controllers/Admin/CategoryController.php \
             app/Http/Controllers/Admin/DashboardController.php \
+            app/Http/Controllers/Admin/ProductController.php \
             app/Http/Controllers/Admin/ReportController.php \
+            app/Http/Controllers/Admin/VoucherController.php \
             app/Http/Middleware \
             app/Http/Requests \
             app/Models/Category.php \
@@ -97,6 +100,8 @@ jobs:
             app/Models/ProductImage.php \
             app/Policies \
             app/Providers \
+            app/Services/AdminCatalogService.php \
+            app/Services/CouponService.php \
             app/Services/RevenueCalculationService.php \
             app/Services/StorefrontCatalogService.php \
             app/Support \
