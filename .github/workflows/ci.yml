@@ -17,9 +17,12 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
 jobs:
   test-and-build:
-    name: PHP 8.3, Pint, Vite & MySQL Tests
+    name: PHP 8.3, Pint, Audits, Vite & MySQL Tests
     runs-on: ubuntu-latest
 
     services:
@@ -63,10 +66,10 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Validate composer.json
@@ -74,6 +77,9 @@ jobs:
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Run Composer security audit
+        run: composer audit --no-interaction
 
       - name: Prepare application environment
         run: |
@@ -119,9 +125,10 @@ jobs:
             fi
           fi
 
-      - name: Install NPM dependencies & build Vite assets
+      - name: Install NPM dependencies, audit & build Vite assets
         run: |
           npm ci
+          npm audit --audit-level=high
           npm run build
 
       - name: Run MySQL test migrations
@@ -129,3 +136,20 @@ jobs:
 
       - name: Execute Unit & Feature test suite
         run: php artisan test --ansi
+
+  docker-production-build:
+    name: Build Production Cloud Run Image
+    runs-on: ubuntu-latest
+    needs: test-and-build
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production Docker image
+        run: docker build -f Dockerfile.production -t furnitureshop-prod:${{ github.sha }} .
+
+      - name: Verify production image lacks .env and passes PHP CLI check
+        run: |
+          docker run --rm furnitureshop-prod:${{ github.sha }} php -v
+          docker run --rm furnitureshop-prod:${{ github.sha }} sh -c 'test ! -f /var/www/html/.env'

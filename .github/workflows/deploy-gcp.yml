@@ -1,0 +1,129 @@
+name: Deploy to Google Cloud Run
+
+# ==============================================================================
+# Continuous Delivery Pipeline for FurnitureShop (Google Cloud Run + Cloud SQL)
+# - Triggers ONLY after the `CI` workflow succeeds on a push to `main` (or manual
+#   dispatch on `main`) — NEVER executes on pull requests or forks.
+# - Authenticates exclusively via Workload Identity Federation (OIDC); zero
+#   long-lived JSON service-account keys are stored in GitHub Secrets.
+# - Protected by the `production` GitHub Environment manual approval gate.
+# - Safe deploy-readiness guard: while Google Cloud billing/project variables are
+#   not yet provisioned, logs clear setup instructions instead of incurring cost.
+# ==============================================================================
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-gcp-production
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-cloud-run:
+    name: Build, Migrate & Deploy to Cloud Run
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+
+    environment:
+      name: production
+
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'PLACEHOLDER_GCP_PROJECT_ID' }}
+      GCP_REGION: ${{ vars.GCP_REGION || 'asia-southeast1' }}
+      GCP_ARTIFACT_REPO: ${{ vars.GCP_ARTIFACT_REPO || 'furnitureshop-repo' }}
+      GCP_CLOUD_RUN_SERVICE: ${{ vars.GCP_CLOUD_RUN_SERVICE || 'furnitureshop-web' }}
+      GCP_MIGRATE_JOB: ${{ vars.GCP_MIGRATE_JOB || 'furnitureshop-migrate' }}
+      GCP_CLOUDSQL_INSTANCE: ${{ vars.GCP_CLOUDSQL_INSTANCE || 'PLACEHOLDER_PROJECT:asia-southeast1:furnitureshop-mysql' }}
+      GCP_STORAGE_BUCKET: ${{ vars.GCP_STORAGE_BUCKET || 'furnitureshop-media-prod' }}
+      GCP_RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA || 'furnitureshop-run-sa@PLACEHOLDER_GCP_PROJECT_ID.iam.gserviceaccount.com' }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+    steps:
+      - name: Check GCP provisioning status
+        id: check_gcp
+        run: |
+          if [ -z "${{ vars.GCP_WIF_PROVIDER }}" ] || [ -z "${{ vars.GCP_DEPLOY_SA }}" ] || [ "${{ vars.GCP_PROJECT_ID }}" = "" ]; then
+            echo "provisioned=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Google Cloud project/IAM variables (GCP_PROJECT_ID, GCP_WIF_PROVIDER, GCP_DEPLOY_SA) are not yet provisioned. Skipping billable deployment per docs/05-deployment/README.md."
+          else
+            echo "provisioned=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout target release SHA
+        if: steps.check_gcp.outputs.provisioned == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+
+      - name: Authenticate to Google Cloud via OIDC (Workload Identity Federation)
+        if: steps.check_gcp.outputs.provisioned == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - name: Set up Cloud SDK
+        if: steps.check_gcp.outputs.provisioned == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker authentication for Artifact Registry
+        if: steps.check_gcp.outputs.provisioned == 'true'
+        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push immutable SHA-tagged image
+        if: steps.check_gcp.outputs.provisioned == 'true'
+        run: |
+          IMAGE_URI="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPO}/furnitureshop:${RELEASE_SHA}"
+          docker build -f Dockerfile.production -t "${IMAGE_URI}" .
+          docker push "${IMAGE_URI}"
+          echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
+
+      - name: Update & execute one-off database migration Cloud Run Job
+        if: steps.check_gcp.outputs.provisioned == 'true'
+        run: |
+          gcloud run jobs update "${GCP_MIGRATE_JOB}" \
+            --project="${GCP_PROJECT_ID}" \
+            --region="${GCP_REGION}" \
+            --image="${IMAGE_URI}" \
+            --command="php" \
+            --args="artisan,migrate,--force,--ansi"
+          gcloud run jobs execute "${GCP_MIGRATE_JOB}" \
+            --project="${GCP_PROJECT_ID}" \
+            --region="${GCP_REGION}" \
+            --wait
+
+      - name: Deploy web service to Google Cloud Run
+        if: steps.check_gcp.outputs.provisioned == 'true'
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          region: ${{ env.GCP_REGION }}
+          service: ${{ env.GCP_CLOUD_RUN_SERVICE }}
+          image: ${{ env.IMAGE_URI }}
+          flags: >-
+            --service-account=${{ env.GCP_RUNTIME_SA }}
+            --add-cloudsql-instances=${{ env.GCP_CLOUDSQL_INSTANCE }}
+            --set-env-vars=APP_ENV=production,APP_DEBUG=false,APP_TIMEZONE=UTC,APP_DISPLAY_TIMEZONE=Asia/Ho_Chi_Minh,LOG_CHANNEL=stderr,SESSION_DRIVER=database,CACHE_STORE=database,QUEUE_CONNECTION=database,FILESYSTEM_DISK=gcs,GCS_BUCKET=${{ env.GCP_STORAGE_BUCKET }},TRUSTED_PROXIES=*,GEMINI_MODEL=gemini-2.5-flash
+            --set-secrets=APP_KEY=FURNITURESHOP_APP_KEY:latest,DB_PASSWORD=FURNITURESHOP_DB_PASSWORD:latest,GEMINI_API_KEY=FURNITURESHOP_GEMINI_API_KEY:latest,PAYMENT_CALLBACK_SECRET=FURNITURESHOP_PAYMENT_SECRET:latest
+
+      - name: Verify /up health check endpoint
+        if: steps.check_gcp.outputs.provisioned == 'true'
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 "${{ steps.deploy.outputs.url }}/up"

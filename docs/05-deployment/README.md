@@ -35,3 +35,15 @@ Gemini key được tạo/quản lý trong project Google AI Studio đã thống
 - [Cloud SQL for MySQL from Cloud Run](https://docs.cloud.google.com/sql/docs/mysql/connect-run)
 - [Workload Identity Federation for deployment pipelines](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)
 - [Gemini API Getting Started](https://ai.google.dev/gemini-api/docs/get-started)
+
+## Hiện trạng bàn giao CI/CD & Cloud Run Readiness (2026-12-10 — TV1 TASK 8)
+
+- **Files đã bàn giao trong repository:**
+  - `.github/workflows/ci.yml`: kiểm tra tự động trên `push` & `pull_request` gồm `composer validate`, `composer install`, `composer audit`, Laravel Pint, `npm ci`, `npm audit --audit-level=high`, `npm run build`, migrations & `php artisan test` trên MySQL 8.0 `furniture_test`, cộng job `docker-production-build` build và smoke-test `Dockerfile.production` (xác minh không đóng gói `.env`).
+  - `Dockerfile.production` + `docker/cloudrun-entrypoint.sh` + `.dockerignore` + `.gitignore` (`gha-creds-*.json`): multi-stage build (`composer:2` → `node:22-alpine` → `php:8.3-apache` + OPcache), lắng nghe cổng `${PORT:-8080}` theo Cloud Run container contract, không chạy `php artisan serve` và không chạy migration khi web instance khởi động.
+  - `.github/workflows/deploy-gcp.yml`: kích hoạt qua `workflow_run` sau khi `CI` xanh trên `main` (hoặc `workflow_dispatch` trên `main`), yêu cầu duyệt GitHub Environment `production`, xác thực OIDC qua `google-github-actions/auth@v2` (`GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`), push image gắn thẻ `COMMIT_SHA` lên Artifact Registry, chạy Cloud Run Job `furnitureshop-migrate` một lần theo release, cập nhật Cloud Run service nối Cloud SQL + Secret Manager (`APP_KEY`, `DB_PASSWORD`, `GEMINI_API_KEY`, `PAYMENT_CALLBACK_SECRET`) và kiểm tra `/up`.
+- **Checklist kích hoạt khi được cấp Google Cloud Project & Ngân sách:**
+  1. Khởi tạo Workload Identity Pool/Provider tin cậy repo `Luongdt116/FurnitureShop` (chỉ nhánh `refs/heads/main`) và cấp quyền tối thiểu cho `GCP_DEPLOY_SA` cùng `GCP_RUNTIME_SA`.
+  2. Điền các biến GitHub Environment `production` (`GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_ARTIFACT_REPO`, `GCP_CLOUD_RUN_SERVICE`, `GCP_MIGRATE_JOB`, `GCP_CLOUDSQL_INSTANCE`, `GCP_STORAGE_BUCKET`, `GCP_RUNTIME_SA`).
+  3. Tạo Cloud Scheduler gọi Cloud Run Job cho lệnh `php artisan payments:expire-online` mỗi phút qua xác thực IAM.
+  4. **Rollback:** chuyển lại lưu lượng Cloud Run về revision SHA ổn định liền trước (`gcloud run services update-traffic furnitureshop-web --to-revisions=<PREVIOUS_REVISION>=100`).

@@ -1,0 +1,106 @@
+# ==============================================================================
+# Production Multi-Stage Image for Google Cloud Run (Laravel 13 / PHP 8.3)
+# - Does NOT run `php artisan serve` (uses Apache MPM Prefork + OPcache)
+# - Listens dynamically on Cloud Run's injected $PORT (default 8080)
+# - Does NOT embed .env, secrets, or service-account JSON keys
+# - Migrations & scheduled jobs run separately as controlled Cloud Run Jobs
+# ==============================================================================
+
+# Stage 1: Install production PHP dependencies
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install \
+    --no-dev \
+    --no-interaction \
+    --prefer-dist \
+    --optimize-autoloader \
+    --no-scripts
+
+# Stage 2: Build compiled Vite CSS & JS bundles
+FROM node:22-alpine AS frontend
+WORKDIR /app
+COPY package.json package-lock.json vite.config.js postcss.config.js tailwind.config.js ./
+RUN npm ci
+COPY resources ./resources
+RUN npm run build
+
+# Stage 3: Production Apache + PHP 8.3 runtime
+FROM php:8.3-apache AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libzip-dev \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libwebp-dev \
+    libonig-dev \
+    libxml2-dev \
+    unzip \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install -j"$(nproc)" \
+        pdo_mysql \
+        mbstring \
+        bcmath \
+        zip \
+        exif \
+        gd \
+        opcache \
+        pcntl \
+    && a2enmod rewrite headers \
+    && rm -rf /var/lib/apt/lists/*
+
+# Harden PHP & Apache production defaults
+RUN { \
+        echo "expose_php = Off"; \
+        echo "display_errors = Off"; \
+        echo "log_errors = On"; \
+        echo "error_log = /dev/stderr"; \
+        echo "upload_max_filesize = 8M"; \
+        echo "post_max_size = 16M"; \
+        echo "opcache.enable = 1"; \
+        echo "opcache.validate_timestamps = 0"; \
+        echo "opcache.memory_consumption = 128"; \
+        echo "opcache.max_accelerated_files = 10000"; \
+    } > /usr/local/etc/php/conf.d/zz-production.ini \
+    && { \
+        echo "ServerTokens Prod"; \
+        echo "ServerSignature Off"; \
+    } >> /etc/apache2/apache2.conf
+
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
+    APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    PORT=8080
+
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
+    && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+
+WORKDIR /var/www/html
+
+COPY --chown=www-data:www-data . .
+COPY --from=vendor --chown=www-data:www-data /app/vendor ./vendor
+COPY --from=frontend --chown=www-data:www-data /app/public/build ./public/build
+
+RUN mkdir -p \
+        storage/app/private \
+        storage/app/public \
+        storage/framework/cache/data \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/logs \
+        bootstrap/cache \
+    && php artisan package:discover --ansi \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R ug+rwx storage bootstrap/cache
+
+COPY docker/cloudrun-entrypoint.sh /usr/local/bin/cloudrun-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/cloudrun-entrypoint.sh \
+    && chmod +x /usr/local/bin/cloudrun-entrypoint.sh
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD php -r "exit(@file_get_contents('http://127.0.0.1:' . (getenv('PORT') ?: '8080') . '/up') !== false ? 0 : 1);"
+
+ENTRYPOINT ["/usr/local/bin/cloudrun-entrypoint.sh"]
