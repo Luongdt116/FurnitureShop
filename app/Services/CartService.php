@@ -12,6 +12,8 @@ use Illuminate\Validation\ValidationException;
 
 class CartService
 {
+    private const GUEST_CART_RETENTION_DAYS = 30;
+
     public function visibleItems(?User $user, string $sessionId, ?string $pendingGuestSessionId = null): Collection
     {
         return $this->visibleItemsQuery($user, $sessionId, $pendingGuestSessionId)
@@ -22,6 +24,10 @@ class CartService
 
     public function add(?User $user, string $sessionId, ?string $pendingGuestSessionId, int $productId, int $quantity): Product
     {
+        if ($quantity < 1 || $quantity > 99) {
+            throw ValidationException::withMessages(['quantity' => 'Số lượng phải từ 1 đến 99.']);
+        }
+
         return DB::transaction(function () use ($user, $sessionId, $pendingGuestSessionId, $productId, $quantity): Product {
             $product = Product::query()->active()->orderBy('id')->lockForUpdate()->find($productId);
             if (!$product) {
@@ -33,20 +39,25 @@ class CartService
                 ->where('product_id', $productId)
                 ->sum('quantity');
 
-            if ($visibleQuantity + $quantity > $product->stock) {
+            if ($visibleQuantity + $quantity > min(99, (int) $product->stock)) {
                 throw ValidationException::withMessages([
-                    'quantity' => "Sản phẩm {$product->name} hiện chỉ còn {$product->stock} sản phẩm trong kho.",
+                    'quantity' => "Số lượng {$product->name} trong giỏ không được vượt quá 99 và tồn kho hiện có ({$product->stock}).",
                 ]);
             }
 
             if ($existing) {
                 $existing->increment('quantity', $quantity);
+                if (!$user) {
+                    $existing->expires_at = now()->addDays(self::GUEST_CART_RETENTION_DAYS);
+                    $existing->save();
+                }
             } else {
                 $this->ownerQuery($user, $sessionId)->create([
                     ...$this->ownerAttributes($user, $sessionId),
                     'product_id' => $product->id,
                     'quantity' => $quantity,
                     'selected' => true,
+                    'expires_at' => $user ? null : now()->addDays(self::GUEST_CART_RETENTION_DAYS),
                 ]);
             }
 
@@ -56,6 +67,10 @@ class CartService
 
     public function updateQuantity(?User $user, string $sessionId, ?string $pendingGuestSessionId, int $cartId, int $quantity): void
     {
+        if ($quantity < 1 || $quantity > 99) {
+            throw ValidationException::withMessages(['quantity' => 'Số lượng phải từ 1 đến 99.']);
+        }
+
         DB::transaction(function () use ($user, $sessionId, $pendingGuestSessionId, $cartId, $quantity): void {
             $candidate = $this->visibleItemsQuery($user, $sessionId, $pendingGuestSessionId)->find($cartId);
             if (!$candidate) {
@@ -79,28 +94,35 @@ class CartService
                 ->where('id', '!=', $row->id)
                 ->sum('quantity');
 
-            if ($otherQuantity + $quantity > $product->stock) {
+            if ($otherQuantity + $quantity > min(99, (int) $product->stock)) {
                 throw ValidationException::withMessages([
-                    'quantity' => "Sản phẩm {$product->name} hiện chỉ còn {$product->stock} sản phẩm trong kho.",
+                    'quantity' => "Số lượng {$product->name} trong giỏ không được vượt quá 99 và tồn kho hiện có ({$product->stock}).",
                 ]);
             }
 
             $row->quantity = $quantity;
+            if ($row->session_id !== null) {
+                $row->expires_at = now()->addDays(self::GUEST_CART_RETENTION_DAYS);
+            }
             $row->save();
         });
     }
 
     public function updateProductQuantity(?User $user, string $sessionId, ?string $pendingGuestSessionId, int $productId, int $quantity): void
     {
+        if ($quantity < 1 || $quantity > 99) {
+            throw ValidationException::withMessages(['quantity' => 'Số lượng phải từ 1 đến 99.']);
+        }
+
         DB::transaction(function () use ($user, $sessionId, $pendingGuestSessionId, $productId, $quantity): void {
             $product = Product::query()->active()->orderBy('id')->lockForUpdate()->find($productId);
             if (!$product) {
                 throw ValidationException::withMessages(['quantity' => 'Sản phẩm đã ngừng kinh doanh. Hãy xóa sản phẩm khỏi giỏ hàng.']);
             }
 
-            if ($quantity > $product->stock) {
+            if ($quantity > min(99, (int) $product->stock)) {
                 throw ValidationException::withMessages([
-                    'quantity' => "Sản phẩm {$product->name} hiện chỉ còn {$product->stock} sản phẩm trong kho.",
+                    'quantity' => "Số lượng {$product->name} không được vượt quá 99 và tồn kho hiện có ({$product->stock}).",
                 ]);
             }
 
@@ -118,6 +140,9 @@ class CartService
                 ? ($rows->firstWhere('user_id', $user->id) ?? $rows->first())
                 : $rows->first();
             $primaryRow->quantity = $quantity;
+            if ($primaryRow->session_id !== null) {
+                $primaryRow->expires_at = now()->addDays(self::GUEST_CART_RETENTION_DAYS);
+            }
             $primaryRow->save();
 
             $rows->where('id', '!=', $primaryRow->id)->each->delete();
@@ -147,19 +172,19 @@ class CartService
     }
 
     /**
-     * Merge a guest cart as one transaction. A stock conflict rolls back the
-     * entire merge, leaving the guest rows available for the signed-in user.
+     * Merge available guest cart rows atomically; unavailable rows remain
+     * attached to the guest session so the customer can remove or retry them.
      */
-    public function mergeGuestCart(User $user, string $guestSessionId): void
+    public function mergeGuestCart(User $user, string $guestSessionId): array
     {
-        DB::transaction(function () use ($user, $guestSessionId): void {
+        return DB::transaction(function () use ($user, $guestSessionId): array {
             $guestRows = Cart::query()
                 ->where('session_id', $guestSessionId)
                 ->orderBy('product_id')
                 ->get();
 
             if ($guestRows->isEmpty()) {
-                return;
+                return [];
             }
 
             $productIds = $guestRows->pluck('product_id')->unique()->sort()->values();
@@ -176,6 +201,12 @@ class CartService
                 ->lockForUpdate()
                 ->get();
 
+            if ($guestRows->pluck('product_id')->unique()->sort()->values()->all() !== $productIds->all()) {
+                throw ValidationException::withMessages([
+                    'cart' => 'Giỏ khách vừa thay đổi. Vui lòng thử đăng nhập hoặc gộp giỏ lại.',
+                ]);
+            }
+
             $userRows = Cart::query()
                 ->where('user_id', $user->id)
                 ->whereIn('product_id', $productIds)
@@ -184,41 +215,50 @@ class CartService
                 ->get()
                 ->keyBy('product_id');
 
+            $warnings = [];
+            $mergedIds = [];
+
             foreach ($guestRows as $guestRow) {
                 $product = $products->get($guestRow->product_id);
                 $userRow = $userRows->get($guestRow->product_id);
                 $targetQuantity = $guestRow->quantity + ($userRow?->quantity ?? 0);
 
                 if (!$product || !$product->is_active) {
-                    throw ValidationException::withMessages([
-                        'cart' => 'Một sản phẩm trong giỏ khách đã ngừng kinh doanh. Giỏ chưa được gộp; vui lòng xóa sản phẩm đó.',
-                    ]);
+                    $warnings[] = 'Một sản phẩm trong giỏ khách đã ngừng kinh doanh; sản phẩm vẫn được giữ lại để bạn xóa.';
+                    continue;
                 }
 
-                if ($targetQuantity > $product->stock) {
-                    throw ValidationException::withMessages([
-                        'cart' => "Không thể gộp giỏ: {$product->name} cần {$targetQuantity} sản phẩm nhưng kho chỉ còn {$product->stock}. Giỏ khách vẫn được giữ lại; hãy điều chỉnh số lượng rồi thử lại.",
-                    ]);
+                if ($product->stock < 1) {
+                    $warnings[] = "{$product->name} hiện đã hết hàng; sản phẩm vẫn được giữ trong giỏ khách để bạn xóa hoặc thử lại sau.";
+                    continue;
                 }
-            }
 
-            foreach ($guestRows as $guestRow) {
-                $userRow = $userRows->get($guestRow->product_id);
+                $mergedQuantity = min($targetQuantity, (int) $product->stock, 99);
+                if ($mergedQuantity < $targetQuantity) {
+                    $warnings[] = "{$product->name} chỉ có thể giữ tối đa {$mergedQuantity} sản phẩm (tồn kho {$product->stock}, giới hạn mỗi sản phẩm 99); số lượng đã được điều chỉnh.";
+                }
+
                 if ($userRow) {
-                    $userRow->quantity += $guestRow->quantity;
+                    $userRow->quantity = $mergedQuantity;
                     $userRow->selected = $userRow->selected || $guestRow->selected;
                     $userRow->save();
                 } else {
                     Cart::query()->create([
                         'user_id' => $user->id,
                         'product_id' => $guestRow->product_id,
-                        'quantity' => $guestRow->quantity,
+                        'quantity' => $mergedQuantity,
                         'selected' => $guestRow->selected,
                     ]);
                 }
+
+                $mergedIds[] = $guestRow->id;
             }
 
-            Cart::query()->where('session_id', $guestSessionId)->delete();
+            if ($mergedIds !== []) {
+                Cart::query()->whereIn('id', $mergedIds)->delete();
+            }
+
+            return $warnings;
         });
     }
 

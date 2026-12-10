@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cart;
+use App\Http\Requests\Cart\AddCartItemRequest;
+use App\Http\Requests\Cart\DeleteCartItemRequest;
+use App\Http\Requests\Cart\UpdateCartItemRequest;
 use App\Services\CartService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,13 +27,9 @@ class CartController extends Controller
         return view('storefront.cart', compact('cartItems', 'subtotal'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(AddCartItemRequest $request): RedirectResponse
     {
-        $data = $request->validate([
-            'product_id' => ['required', 'integer', 'min:1'],
-            'quantity' => ['nullable', 'integer', 'min:1', 'max:999'],
-            'color' => ['nullable', 'string', 'max:100'],
-        ]);
+        $data = $request->validated();
 
         $this->cartService->add(
             $request->user(),
@@ -52,9 +51,9 @@ class CartController extends Controller
         return back()->with('success', 'Đã thêm sản phẩm vào giỏ hàng.')->with('open_cart', true);
     }
 
-    public function update(Request $request, int $cart): RedirectResponse
+    public function update(UpdateCartItemRequest $request, int $cart): RedirectResponse
     {
-        $data = $request->validate(['quantity' => ['required', 'integer', 'min:1', 'max:999']]);
+        $data = $request->validated();
         $this->cartService->updateQuantity(
             $request->user(),
             $request->session()->getId(),
@@ -71,9 +70,9 @@ class CartController extends Controller
         return back()->with('success', 'Đã cập nhật số lượng sản phẩm.');
     }
 
-    public function updateProduct(Request $request, int $product): RedirectResponse
+    public function updateProduct(UpdateCartItemRequest $request, int $product): RedirectResponse
     {
-        $data = $request->validate(['quantity' => ['required', 'integer', 'min:1', 'max:999']]);
+        $data = $request->validated();
         $this->cartService->updateProductQuantity(
             $request->user(),
             $request->session()->getId(),
@@ -90,7 +89,7 @@ class CartController extends Controller
         return back()->with('success', 'Đã cập nhật số lượng sản phẩm.')->with('open_cart', true);
     }
 
-    public function destroy(Request $request, int $cart): RedirectResponse
+    public function destroy(DeleteCartItemRequest $request, int $cart): RedirectResponse
     {
         $this->cartService->deleteItem(
             $request->user(),
@@ -134,6 +133,7 @@ class CartController extends Controller
 
         $request->session()->forget('cart');
         $request->session()->forget('pending_guest_cart_session_id');
+        $request->session()->forget('applied_coupon');
 
         return back()->with('info', 'Đã làm trống giỏ hàng.')->with('open_cart', true);
     }
@@ -155,7 +155,10 @@ class CartController extends Controller
         }
 
         try {
-            $this->cartService->mergeGuestCart($request->user(), $guestSessionId);
+            $warnings = $this->cartService->mergeGuestCart($request->user(), $guestSessionId);
+            if ($warnings !== []) {
+                return ['cart' => $warnings];
+            }
             $request->session()->forget('pending_guest_cart_session_id');
 
             return null;

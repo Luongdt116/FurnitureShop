@@ -19,15 +19,18 @@ use Illuminate\Validation\ValidationException;
 
 class OrderPlacementService
 {
+    public function __construct(private readonly CouponService $couponService) {}
+
     public function place(
         User $user,
         array $shipping,
         string $idempotencyKey,
         string $sessionId,
-        ?string $pendingGuestSessionId = null
+        ?string $pendingGuestSessionId = null,
+        ?string $couponCode = null
     ): Order {
         try {
-            return DB::transaction(function () use ($user, $shipping, $idempotencyKey, $sessionId, $pendingGuestSessionId): Order {
+            return DB::transaction(function () use ($user, $shipping, $idempotencyKey, $sessionId, $pendingGuestSessionId, $couponCode): Order {
                 $existingOrder = Order::query()->where('idempotency_key', $idempotencyKey)->first();
                 if ($existingOrder) {
                     if ($existingOrder->user_id !== $user->id) {
@@ -112,7 +115,10 @@ class OrderPlacementService
                     throw ValidationException::withMessages(['address_line' => 'Địa chỉ giao hàng quá dài. Vui lòng rút gọn địa chỉ.']);
                 }
                 $shippingFee = 0.0;
-                $discountAmount = 0.0;
+                $coupon = is_string($couponCode) && trim($couponCode) !== ''
+                    ? $this->couponService->redeemInTransaction($couponCode, $subtotal)
+                    : null;
+                $discountAmount = (float) ($coupon['discount_amount'] ?? 0);
                 $isOnlinePayment = $shipping['payment_method'] !== 'cod';
                 $paymentExpiresAt = $isOnlinePayment ? now()->addMinutes(30) : null;
 
@@ -120,6 +126,7 @@ class OrderPlacementService
                     'order_code' => 'AL-' . now()->format('ymdHis') . '-' . Str::upper(Str::random(5)),
                     'idempotency_key' => $idempotencyKey,
                     'user_id' => $user->id,
+                    'coupon_id' => $coupon['coupon_id'] ?? null,
                     'recipient_name' => $shipping['recipient_name'],
                     'phone' => $shipping['phone'],
                     'address' => $address,
