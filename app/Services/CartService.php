@@ -30,7 +30,7 @@ class CartService
 
         return DB::transaction(function () use ($user, $sessionId, $pendingGuestSessionId, $productId, $quantity): Product {
             $product = Product::query()->active()->orderBy('id')->lockForUpdate()->find($productId);
-            if (!$product) {
+            if (! $product) {
                 throw ValidationException::withMessages(['product_id' => 'Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.']);
             }
 
@@ -47,7 +47,7 @@ class CartService
 
             if ($existing) {
                 $existing->increment('quantity', $quantity);
-                if (!$user) {
+                if (! $user) {
                     $existing->expires_at = now()->addDays(self::GUEST_CART_RETENTION_DAYS);
                     $existing->save();
                 }
@@ -73,19 +73,19 @@ class CartService
 
         DB::transaction(function () use ($user, $sessionId, $pendingGuestSessionId, $cartId, $quantity): void {
             $candidate = $this->visibleItemsQuery($user, $sessionId, $pendingGuestSessionId)->find($cartId);
-            if (!$candidate) {
+            if (! $candidate) {
                 abort(404);
             }
 
             $product = Product::query()->active()->orderBy('id')->lockForUpdate()->find($candidate->product_id);
-            if (!$product) {
+            if (! $product) {
                 throw ValidationException::withMessages(['quantity' => 'Sản phẩm đã ngừng kinh doanh. Hãy xóa sản phẩm khỏi giỏ hàng.']);
             }
 
             $row = $this->visibleItemsQuery($user, $sessionId, $pendingGuestSessionId)
                 ->lockForUpdate()
                 ->find($cartId);
-            if (!$row) {
+            if (! $row) {
                 abort(404);
             }
 
@@ -116,7 +116,7 @@ class CartService
 
         DB::transaction(function () use ($user, $sessionId, $pendingGuestSessionId, $productId, $quantity): void {
             $product = Product::query()->active()->orderBy('id')->lockForUpdate()->find($productId);
-            if (!$product) {
+            if (! $product) {
                 throw ValidationException::withMessages(['quantity' => 'Sản phẩm đã ngừng kinh doanh. Hãy xóa sản phẩm khỏi giỏ hàng.']);
             }
 
@@ -152,7 +152,7 @@ class CartService
     public function deleteItem(?User $user, string $sessionId, ?string $pendingGuestSessionId, int $cartId): void
     {
         $row = $this->visibleItemsQuery($user, $sessionId, $pendingGuestSessionId)->find($cartId);
-        if (!$row) {
+        if (! $row) {
             abort(404);
         }
 
@@ -223,13 +223,15 @@ class CartService
                 $userRow = $userRows->get($guestRow->product_id);
                 $targetQuantity = $guestRow->quantity + ($userRow?->quantity ?? 0);
 
-                if (!$product || !$product->is_active) {
+                if (! $product || ! $product->is_active) {
                     $warnings[] = 'Một sản phẩm trong giỏ khách đã ngừng kinh doanh; sản phẩm vẫn được giữ lại để bạn xóa.';
+
                     continue;
                 }
 
                 if ($product->stock < 1) {
                     $warnings[] = "{$product->name} hiện đã hết hàng; sản phẩm vẫn được giữ trong giỏ khách để bạn xóa hoặc thử lại sau.";
+
                     continue;
                 }
 
@@ -315,7 +317,7 @@ class CartService
 
     private function visibleItemsQuery(?User $user, string $sessionId, ?string $pendingGuestSessionId): Builder
     {
-        if (!$user || !$pendingGuestSessionId) {
+        if (! $user || ! $pendingGuestSessionId) {
             return $this->ownerQuery($user, $sessionId);
         }
 

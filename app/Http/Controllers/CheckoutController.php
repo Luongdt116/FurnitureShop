@@ -15,8 +15,7 @@ class CheckoutController extends Controller
     public function __construct(
         private readonly CartService $cartService,
         private readonly OrderPlacementService $orderPlacementService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): View
     {

@@ -75,7 +75,7 @@ class OrderPlacementService
                     $product = $products->get($productId);
                     $quantity = $quantities->get($productId, 0);
 
-                    if (!$product || !$product->is_active) {
+                    if (! $product || ! $product->is_active) {
                         throw ValidationException::withMessages(['cart' => 'Một sản phẩm trong giỏ đã ngừng kinh doanh. Vui lòng xóa sản phẩm đó.']);
                     }
 
@@ -123,7 +123,7 @@ class OrderPlacementService
                 $paymentExpiresAt = $isOnlinePayment ? now()->addMinutes(30) : null;
 
                 $order = Order::query()->create([
-                    'order_code' => 'AL-' . now()->format('ymdHis') . '-' . Str::upper(Str::random(5)),
+                    'order_code' => 'AL-'.now()->format('ymdHis').'-'.Str::upper(Str::random(5)),
                     'idempotency_key' => $idempotencyKey,
                     'user_id' => $user->id,
                     'coupon_id' => $coupon['coupon_id'] ?? null,

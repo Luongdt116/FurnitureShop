@@ -6,6 +6,7 @@ use App\Services\CartService;
 use App\Services\CouponService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class CartCouponController extends Controller
 {
@@ -25,7 +26,7 @@ class CartCouponController extends Controller
             $request->session()->get('pending_guest_cart_session_id')
         );
         if ($items->isEmpty()) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'coupon_code' => 'Thêm sản phẩm vào giỏ trước khi áp dụng mã ưu đãi.',
             ]);
         }

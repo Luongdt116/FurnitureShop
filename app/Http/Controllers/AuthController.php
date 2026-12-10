@@ -35,7 +35,7 @@ class AuthController extends Controller
         $credentials['is_active'] = true;
         unset($credentials['remember'], $credentials['redirect']);
 
-        if (!Auth::attempt($credentials, $request->boolean('remember'))) {
+        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             return back()->withErrors([
                 'email' => 'Thông tin đăng nhập không chính xác hoặc tài khoản chưa kích hoạt.',
             ])->onlyInput('email');
@@ -111,7 +111,7 @@ class AuthController extends Controller
 
     private function safeRedirect(mixed $redirect): string
     {
-        return is_string($redirect) && str_starts_with($redirect, '/') && !str_starts_with($redirect, '//')
+        return is_string($redirect) && str_starts_with($redirect, '/') && ! str_starts_with($redirect, '//')
             ? $redirect
             : route('account.profile');
     }

@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Cart;
 use App\Http\Requests\Cart\AddCartItemRequest;
 use App\Http\Requests\Cart\DeleteCartItemRequest;
 use App\Http\Requests\Cart\UpdateCartItemRequest;
+use App\Models\Cart;
 use App\Services\CartService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,9 +15,7 @@ use Illuminate\View\View;
 
 class CartController extends Controller
 {
-    public function __construct(private readonly CartService $cartService)
-    {
-    }
+    public function __construct(private readonly CartService $cartService) {}
 
     public function index(Request $request): View
     {
@@ -150,7 +148,7 @@ class CartController extends Controller
     private function retryPendingMerge(Request $request): ?array
     {
         $guestSessionId = $request->session()->get('pending_guest_cart_session_id');
-        if (!$request->user() || !$guestSessionId) {
+        if (! $request->user() || ! $guestSessionId) {
             return null;
         }
 
