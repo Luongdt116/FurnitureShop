@@ -30,7 +30,7 @@ Prompt FE đã được phân bổ tại `docs/03-frontend/phase-01-setup/`; cá
 
 | Mục TASK | Trạng thái | Cập nhật | File đã sửa/tạo, luồng MVC và bằng chứng / phần còn thiếu | Người cập nhật |
 | --- | --- | --- | --- | --- |
-| Khảo sát và Enum chuẩn hóa | Cần đối chiếu hiện trạng | — | — | — |
+| Khảo sát và Enum chuẩn hóa | Đang làm | 2026-12-10 | Tạo `App\Enums\{OrderStatus,PaymentStatus,PaymentMethod,CancelledBy}` theo các giá trị schema; `OrderStatus` có `label()`/`allowedNext()` và tách hủy qua `CancellationService`. Schema ban đầu thiếu cờ đối soát bền vững cho IPN đến trễ, nên thêm migration `2026_12_10_000001_add_reconciliation_flag_to_payments_table.php`; cập nhật `Payment` cast/fillable và callback đặt `needs_reconciliation=true` khi nhận giao dịch paid sau khi đơn hủy/hết hạn. Không đổi route/service signature. Đã rà migrations, `php -l` các file PHP liên quan và `git diff --check` đạt; chưa chạy kiểm tra migration/callback trên MySQL. TV3 cần chuyển consumer trạng thái sang Enum khi làm phần đơn hàng. | TV2 |
 | Giỏ guest, gộp giỏ và coupon | Cần đối chiếu hiện trạng | — | — | — |
 | Checkout và chống đặt vượt tồn | Cần đối chiếu hiện trạng | — | — | — |
 | Thanh toán, timeout, CancellationService và StockService | Cần đối chiếu hiện trạng | — | — | — |

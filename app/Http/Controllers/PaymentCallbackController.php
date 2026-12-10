@@ -69,6 +69,7 @@ class PaymentCallbackController extends Controller
                     $payment->status = 'refund_pending';
                     $payment->transaction_code = $payload['transaction_code'];
                     $payment->paid_at = now();
+                    $payment->needs_reconciliation = true;
                     $payment->save();
                     $order->payment_status = 'refund_pending';
                     $order->save();
@@ -88,6 +89,7 @@ class PaymentCallbackController extends Controller
                     $payment->status = 'refund_pending';
                     $payment->transaction_code = $payload['transaction_code'];
                     $payment->paid_at = now();
+                    $payment->needs_reconciliation = true;
                     $payment->save();
                     $order->payment_status = 'refund_pending';
                     $order->save();

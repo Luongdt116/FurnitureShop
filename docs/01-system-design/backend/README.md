@@ -30,6 +30,13 @@ HTTP → routes/web.php → middleware → FormRequest → Policy → Controller
 - Query list/detail dùng eager loading/pagination; danh sách file được sửa và ngân sách query ghi vào tracker sau task.
 - Hạ tầng dev đang dùng file session/cache và queue `sync`; không mô tả job là chạy nền khi chưa có worker/driver production.
 
+### Contract Enum đơn hàng/thanh toán của TV2
+
+- `App\Enums\OrderStatus`, `PaymentStatus`, `PaymentMethod`, `CancelledBy` là nguồn enum dùng chung cho các module đơn hàng của TV2/TV3; giá trị được đối chiếu từ migrations, không thay schema bằng migration mới.
+- `OrderStatus::allowedNext()` chỉ mô tả luồng vận chuyển `preparing → awaiting_shipment → shipping → delivered`; hủy phải qua `CancellationService` để giữ logic khóa đơn và hoàn kho idempotent.
+- Callback thanh toán đến trễ sau hủy/hết hạn lưu `payments.needs_reconciliation=true` và `refund_pending` để đối soát; cờ mới được thêm bằng migration riêng, không sửa migration cũ.
+- Checkout hiện chỉ chấp nhận `cod`/`online_demo`, dù schema và Enum có thêm `vnpay`/`vietqr` cho tương thích dữ liệu/phương thức được dự trù.
+
 ## Mapping task → phase README
 
 Sau mỗi mục TASK hoàn tất, cập nhật đúng phase README dưới `docs/02-backend/` theo bảng. Nếu một task chạm hai boundary, cập nhật cả hai phase liên quan.

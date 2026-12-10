@@ -20,6 +20,7 @@ class Payment extends Model
         'paid_at',
         'payment_expires_at',
         'refunded_at',
+        'needs_reconciliation',
     ];
 
     protected static function booted(): void
@@ -45,6 +46,7 @@ class Payment extends Model
             'paid_at' => 'datetime',
             'refunded_at' => 'datetime',
             'payment_expires_at' => 'datetime',
+            'needs_reconciliation' => 'boolean',
         ];
     }
 
