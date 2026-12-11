@@ -6,7 +6,7 @@
             Miễn phí vận chuyển & hỗ trợ lắp đặt trọn gói toàn quốc cho đơn hàng từ 3.000.000₫
         </div>
         <div class="announcement-links">
-            <a href="{{ route('orders.index') ?? '#' }}" id="store-lookup-order-link">
+            <a href="{{ route('orders.lookup') ?? '#' }}" id="store-lookup-order-link">
                 <i class="fas fa-map-location-dot"></i> Tra cứu đơn hàng
             </a>
             <a href="tel:18006868" id="store-hotline-link">

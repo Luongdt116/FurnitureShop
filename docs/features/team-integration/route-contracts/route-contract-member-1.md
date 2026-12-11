@@ -30,8 +30,9 @@ Current `routes/web.php` already declares:
 
 | Method | URL | Route name | Current role |
 | --- | --- | --- | --- |
-| GET | `/orders` | `orders.index` | Authenticated customer account placeholder |
-| GET | `/orders-lookup` | `orders.lookup` | Guest order lookup placeholder |
+| GET | `/orders` | `orders.index` | Authenticated customer order list (`OrderController@index`) |
+| GET | `/orders-lookup` | `orders.lookup` | Guest order lookup form/result; TV1 must replace current closure |
+| POST | `/orders-lookup` | `orders.lookup.verify` | Verify guest order; TV1 must add route with `throttle:orders-lookup` |
 | GET | `/admin/orders` | `admin.orders.index` | Admin order list |
 | GET | `/admin/users` | `admin.users.index` | Admin user list |
 | GET | `/product/{slug}` | `product.detail` | Product detail URL used by chatbot cards |
@@ -44,6 +45,8 @@ New actions should follow the current English route path style and preserve exis
 
 | Method | URL | Route name | Controller action | Purpose |
 | --- | --- | --- | --- | --- |
+| GET | `/orders-lookup` | `orders.lookup` | `OrderLookupController@index` | Show form; reveal only one exact order stored in a short-lived verified session |
+| POST | `/orders-lookup` | `orders.lookup.verify` | `OrderLookupController@verify` | Validate `order_code` + `contact` (phone or email); normalize and compare safely; clear old verified lookup before attempting; generic failure response; 10-minute session on success |
 | GET | `/orders/{order}` | `orders.show` | `OrderController@show` | Customer order detail, item price snapshots, address, payment, tracking, status history |
 | POST | `/orders/{order}/cancel` | `orders.cancel` | `OrderController@cancel` | Required non-empty customer reason; delegate to `CancellationService` |
 | GET | `/orders/{order}/returns` | `orders.returns.index` | `ReturnRequestController@index` | List return requests belonging to the order and customer |
@@ -59,7 +62,13 @@ New actions should follow the current English route path style and preserve exis
 | PATCH | `/admin/users/{user}` | `admin.users.update` | `Admin\UserController@update` | Update only database-backed role/status with authorization checks |
 | POST | `/chat/webhook` | `chat.webhook` | `ChatController@webhook` | Receive a chat turn and return JSON with optional real product cards/questions |
 
-`orders.index`, `admin.orders.index`, and `admin.users.index` remain the established list route names. Customer/admin list actions now use controllers; do not introduce alternate list route names.
+`orders.index`, `admin.orders.index`, and `admin.users.index` remain the established list route names. Customer/admin list actions now use controllers; do not introduce alternate list route names. The guest lookup routes are the remaining route-registry handoff for TV1.
+
+### Guest order lookup details
+
+- TV1 owns the shared `routes/web.php` edit: replace the current GET closure with `OrderLookupController@index`, and add POST `/orders-lookup` named `orders.lookup.verify` with `throttle:orders-lookup`. The limiter allows at most 10 attempts/IP/minute and 3 attempts for each IP + normalized order-code/minute.
+- POST fields are `order_code` (max 30) and `contact` (phone or email, max 255). Successful verification stores only the matching order ID and a 10-minute expiry in the server session. Every later GET resolves only that ID; a new lookup clears the previous verification. There is no guest cancellation or payment detail access.
+- Wrong order code and wrong contact return the same message. The result shows snapshots, status/tracking/history and total; it masks phone/address and omits payment details. Authenticated `/orders` pages remain scoped to `$request->user()->orders()` and use `OrderPolicy` with not-found behavior for other users' orders.
 
 ## Chat webhook response
 

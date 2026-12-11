@@ -103,21 +103,21 @@ class AppServiceProvider extends ServiceProvider
             return ($userId !== null ? 'user:'.$userId : 'guest').'|'.$request->ip();
         };
 
-        $lookupKey = static function (Request $request): string {
-            $identifier = mb_strtolower(trim((string) (
-                $request->input('email')
-                ?: $request->input('phone')
-                ?: $request->input('order_code')
-                ?: 'guest'
-            )));
-
-            return ($identifier !== '' ? $identifier : 'guest').'|'.$request->ip();
+        $lookupCodeHash = static function (Request $request): string {
+            return hash('sha256', strtoupper(trim((string) $request->input('order_code'))));
         };
 
         RateLimiter::for('login', static fn (Request $request): Limit => Limit::perMinute(5)->by($emailAndIpKey($request)));
         RateLimiter::for('register', static fn (Request $request): Limit => Limit::perMinute(5)->by($emailAndIpKey($request)));
         RateLimiter::for('password-reset', static fn (Request $request): Limit => Limit::perMinute(5)->by($emailAndIpKey($request)));
-        RateLimiter::for('orders-lookup', static fn (Request $request): Limit => Limit::perMinute(10)->by($lookupKey($request)));
+        RateLimiter::for('orders-lookup', static function (Request $request) use ($lookupCodeHash): array {
+            $codeHash = $lookupCodeHash($request);
+
+            return [
+                Limit::perMinute(10)->by('orders-lookup:ip:'.$request->ip()),
+                Limit::perMinute(3)->by('orders-lookup:ip-code:'.$request->ip().':'.$codeHash),
+            ];
+        });
         RateLimiter::for('newsletter', static fn (Request $request): Limit => Limit::perMinute(5)->by($emailAndIpKey($request)));
         RateLimiter::for('contact', static fn (Request $request): Limit => Limit::perMinute(5)->by($userOrEmailAndIpKey($request)));
         RateLimiter::for('chat', static fn (Request $request): Limit => Limit::perMinute(30)->by($userOrIpKey($request)));
