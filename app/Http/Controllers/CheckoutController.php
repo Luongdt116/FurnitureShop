@@ -15,8 +15,7 @@ class CheckoutController extends Controller
     public function __construct(
         private readonly CartService $cartService,
         private readonly OrderPlacementService $orderPlacementService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): View
     {
@@ -50,11 +49,13 @@ class CheckoutController extends Controller
             $shipping,
             ($shipping['idempotency_key'] ?? null) ?: (string) Str::uuid(),
             $request->session()->getId(),
-            $request->session()->get('pending_guest_cart_session_id')
+            $request->session()->get('pending_guest_cart_session_id'),
+            $request->session()->get('applied_coupon.code')
         );
 
         $request->session()->forget('pending_guest_cart_session_id');
         $request->session()->forget('cart');
+        $request->session()->forget('applied_coupon');
 
         $message = "Đặt hàng thành công. Mã đơn: {$order->order_code}";
         if ($order->payment_method !== 'cod' && $order->payment_expires_at) {

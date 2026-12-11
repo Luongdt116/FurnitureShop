@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Enums;
+
+enum PaymentStatus: string
+{
+    case Pending = 'pending';
+    case Paid = 'paid';
+    case Completed = 'completed';
+    case Failed = 'failed';
+    case Expired = 'expired';
+    case Cancelled = 'cancelled';
+    case RefundPending = 'refund_pending';
+    case Refunded = 'refunded';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Pending => 'Chờ thanh toán',
+            self::Paid => 'Đã thanh toán',
+            self::Completed => 'Hoàn tất',
+            self::Failed => 'Thanh toán thất bại',
+            self::Expired => 'Hết hạn thanh toán',
+            self::Cancelled => 'Đã hủy thanh toán',
+            self::RefundPending => 'Chờ hoàn tiền',
+            self::Refunded => 'Đã hoàn tiền',
+        };
+    }
+}

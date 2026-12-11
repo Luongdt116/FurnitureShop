@@ -82,3 +82,10 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 - Nâng cấp `.github/workflows/ci.yml` tích hợp `composer audit --no-interaction`, `npm audit --audit-level=high`, và job `docker-production-build` kiểm chứng `Dockerfile.production` (multi-stage Apache + PHP 8.3 + OPcache lắng nghe `${PORT:-8080}`, không chạy `php artisan serve`, không chứa `.env`).
 - Tạo `.dockerignore`, cập nhật `.gitignore` chặn `gha-creds-*.json`, và bàn giao `.github/workflows/deploy-gcp.yml` (xác thực Google Cloud qua OIDC / Workload Identity Federation, cổng duyệt `production` GitHub Environment, chỉ chạy từ `main` sau khi `CI` xanh, có chốt chặn an toàn khi chưa cấp tài nguyên tính phí).
 - Toàn bộ 8/8 mục công việc của Thành viên 1 trong `PROMPT_BE_FURNITURESHOP_V3.docx` đã hoàn tất và được ghi nhận đầy đủ bằng chứng.
+
+## 2026-12-10 — TV2 / TASK 1: Khảo sát và Enum chuẩn hóa — Đang làm
+
+- Tạo `OrderStatus`, `PaymentStatus`, `PaymentMethod`, `CancelledBy` theo giá trị schema hiện có; `OrderStatus` cung cấp `label()` và các bước vận chuyển hợp lệ qua `allowedNext()`.
+- Schema chưa có cờ đối soát cho IPN trả paid sau hủy/hết hạn, nên thêm migration mới `2026_12_10_000001_add_reconciliation_flag_to_payments_table.php`; callback lưu `needs_reconciliation=true` cùng trạng thái `refund_pending`.
+- Cập nhật `Payment` cast/fillable và các contract trong backend/shared README. Không đổi route, không sửa migration cũ, không đổi `CancellationService` signature. Frontend contract không đổi.
+- Kiểm tra hiện tại: rà soát migration/schema và các luồng callback/hủy; `php -l` các file PHP liên quan và `git diff --check` đạt. PHPUnit và xác minh migration trên MySQL `furniture_test` còn chờ.

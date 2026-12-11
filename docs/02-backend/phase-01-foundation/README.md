@@ -2,6 +2,16 @@
 
 Phạm vi: cấu hình dùng chung, middleware, bảo mật HTTP, rate limiters, cache keys, query helpers và quy trình ghép routes. TV1 điều phối phần nền tảng và là chủ sở hữu `routes/web.php`.
 
+## 2026-12-10 — TV2 / TASK 1: Khảo sát và Enum chuẩn hóa — Đang làm
+
+- File tạo mới: `app/Enums/OrderStatus.php`, `app/Enums/PaymentStatus.php`, `app/Enums/PaymentMethod.php`, `app/Enums/CancelledBy.php`, `database/migrations/2026_12_10_000001_add_reconciliation_flag_to_payments_table.php`.
+- File đã sửa: `app/Models/Payment.php`, `app/Http/Controllers/PaymentCallbackController.php`, `docs/01-system-design/backend/README.md`, `docs/01-system-design/shared/README.md`, `docs/01-system-design/CHANGELOG.md`, `docs/features/team-integration/progress/progress-backend.md`.
+- Luồng MVC thực tế: callback → xác thực chữ ký → transaction/khóa Order và Payment → nếu giao dịch đến sau hủy/hết hạn, ghi `refund_pending` và `needs_reconciliation=true`; các Enum khớp giá trị từ migrations hiện có.
+- Route/schema/service contract thay đổi: thêm `payments.needs_reconciliation` bằng migration mới vì schema chưa có cờ bền vững để truy vấn giao dịch cần đối soát; không sửa route hoặc service signature. Hợp đồng Enum được ghi ở shared/backend README để TV3 sử dụng.
+- Đã xác minh: rà giá trị enum/khóa trong migrations, đối chiếu consumer callback/hủy; `php -l` tất cả file PHP mới/sửa và `git diff --check` đều đạt. Chưa chạy PHPUnit.
+- Còn thiếu hoặc blocker: cần kiểm tra migration và callback trên MySQL `furniture_test`; chưa chuyển mọi consumer cũ (đặc biệt admin order UI/controller do TV3 sở hữu) sang Enum.
+- Bước tiếp theo / thành viên phụ thuộc: chạy kiểm thử migration/callback trên MySQL `furniture_test`; TV3 dùng `OrderStatus::label()`/`allowedNext()` và các Enum payment/actor khi làm module đơn hàng; TV2 tiếp tục TASK 2 sau khi xác minh.
+
 ## Task implementation records
 
 Giữ nguyên scope/contract ở phần trên. Khi một task được mapping vào phase này và đạt, thêm dated record theo `../PHASE_UPDATE_TEMPLATE.md`; ghi đúng file tạo/sửa, MVC flow thực tế, contract, bằng chứng và bước tiếp theo.

@@ -38,7 +38,7 @@ class PaymentCallbackController extends Controller
             number_format((float) $payload['amount'], 2, '.', ''),
         ]);
         $expected = hash_hmac('sha256', $canonical, $secret);
-        if (!hash_equals($expected, strtolower($payload['signature']))) {
+        if (! hash_equals($expected, strtolower($payload['signature']))) {
             return response()->json(['message' => 'Invalid payment callback signature.'], 401);
         }
 
@@ -69,6 +69,7 @@ class PaymentCallbackController extends Controller
                     $payment->status = 'refund_pending';
                     $payment->transaction_code = $payload['transaction_code'];
                     $payment->paid_at = now();
+                    $payment->needs_reconciliation = true;
                     $payment->save();
                     $order->payment_status = 'refund_pending';
                     $order->save();
@@ -82,12 +83,13 @@ class PaymentCallbackController extends Controller
                 return ['status' => $payment->fresh()->status, 'late' => true];
             }
 
-            if ($order->payment_expires_at && !$order->payment_expires_at->isFuture()) {
+            if ($order->payment_expires_at && ! $order->payment_expires_at->isFuture()) {
                 $cancellations->expireLockedOnlineOrder($order, $payments);
                 if ($payload['status'] === 'paid') {
                     $payment->status = 'refund_pending';
                     $payment->transaction_code = $payload['transaction_code'];
                     $payment->paid_at = now();
+                    $payment->needs_reconciliation = true;
                     $payment->save();
                     $order->payment_status = 'refund_pending';
                     $order->save();

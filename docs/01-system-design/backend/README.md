@@ -29,6 +29,14 @@ HTTP → routes/web.php → middleware → FormRequest → Policy → Controller
 - Return flow: tạo/duyệt không hoàn stock; chỉ ghi movement khi hàng đã nhận/kiểm tra và qua service TV2.
 - Query list/detail dùng eager loading/pagination; danh sách file được sửa và ngân sách query ghi vào tracker sau task.
 - Hạ tầng dev đang dùng file session/cache và queue `sync`; không mô tả job là chạy nền khi chưa có worker/driver production.
+- `composer.json` khóa platform PHP 8.3.0 làm mức tối thiểu tương thích với runner/Docker; `composer.lock` giữ Laravel major 13 và nhận các bản vá bảo mật (hiện `13.46.0`).
+
+### Contract Enum đơn hàng/thanh toán của TV2
+
+- `App\Enums\OrderStatus`, `PaymentStatus`, `PaymentMethod`, `CancelledBy` là nguồn enum dùng chung cho các module đơn hàng của TV2/TV3; giá trị được đối chiếu từ migrations, không thay schema bằng migration mới.
+- `OrderStatus::allowedNext()` chỉ mô tả luồng vận chuyển `preparing → awaiting_shipment → shipping → delivered`; hủy phải qua `CancellationService` để giữ logic khóa đơn và hoàn kho idempotent.
+- Callback thanh toán đến trễ sau hủy/hết hạn lưu `payments.needs_reconciliation=true` và `refund_pending` để đối soát; cờ mới được thêm bằng migration riêng, không sửa migration cũ.
+- Checkout hiện chỉ chấp nhận `cod`/`online_demo`, dù schema và Enum có thêm `vnpay`/`vietqr` cho tương thích dữ liệu/phương thức được dự trù.
 
 ## Kết quả đối chiếu TV3 — TASK 1 (2026-12-10)
 
