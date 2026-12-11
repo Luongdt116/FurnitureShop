@@ -2,24 +2,31 @@
 
 namespace App\Services;
 
+use App\Mail\OrderConfirmationMail;
 use App\Models\Cart;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
 use App\Models\Product;
-use App\Models\ProductStockMovement;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class OrderPlacementService
 {
-    public function __construct(private readonly CouponService $couponService) {}
+    public function __construct(
+        private readonly CouponService $couponService,
+        private readonly StockService $stockService
+    ) {}
 
     public function place(
         User $user,
@@ -30,14 +37,17 @@ class OrderPlacementService
         ?string $couponCode = null
     ): Order {
         try {
-            return DB::transaction(function () use ($user, $shipping, $idempotencyKey, $sessionId, $pendingGuestSessionId, $couponCode): Order {
+            [$order, $created] = DB::transaction(function () use (
+                $user,
+                $shipping,
+                $idempotencyKey,
+                $sessionId,
+                $pendingGuestSessionId,
+                $couponCode
+            ): array {
                 $existingOrder = Order::query()->where('idempotency_key', $idempotencyKey)->first();
                 if ($existingOrder) {
-                    if ($existingOrder->user_id !== $user->id) {
-                        throw ValidationException::withMessages(['checkout' => 'Mã xác nhận đơn hàng không hợp lệ. Vui lòng tải lại trang thanh toán.']);
-                    }
-
-                    return $existingOrder;
+                    return [$this->assertOrderOwnerAndLoad($existingOrder, $user), false];
                 }
 
                 $cartQuery = $this->cartQuery($user, $sessionId, $pendingGuestSessionId);
@@ -46,26 +56,35 @@ class OrderPlacementService
                     throw ValidationException::withMessages(['cart' => 'Giỏ hàng đang trống.']);
                 }
 
+                // Keep the shared checkout lock order: coupon, products by ID,
+                // then cart rows. Never lock a not-yet-created order/payment.
+                $lockedCoupon = $this->couponService->lockForCheckout($couponCode);
                 $productIds = $initialRows->pluck('product_id')->unique()->sort()->values();
-                $products = Product::query()
+                $products = Product::withTrashed()
                     ->whereIn('id', $productIds)
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get()
                     ->keyBy('id');
-                $products->load('images');
+                $products->load('primaryImage');
 
-                // Product rows are locked in ascending ID order before cart rows,
-                // matching the cart mutation lock order and reducing deadlocks.
                 $cartRows = (clone $cartQuery)
                     ->orderBy('product_id')
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get();
 
+                // A parallel request with the same key may have completed
+                // while this one waited on product locks and removed the cart.
+                if ($cartRows->isEmpty()) {
+                    return [null, false];
+                }
+
                 $lockedProductIds = $cartRows->pluck('product_id')->unique()->sort()->values();
                 if ($lockedProductIds->all() !== $productIds->all()) {
-                    throw ValidationException::withMessages(['cart' => 'Giỏ hàng vừa thay đổi. Vui lòng kiểm tra lại rồi đặt hàng.']);
+                    throw ValidationException::withMessages([
+                        'cart' => 'Giỏ hàng vừa thay đổi. Vui lòng kiểm tra lại rồi đặt hàng.',
+                    ]);
                 }
 
                 $quantities = $cartRows->groupBy('product_id')
@@ -75,35 +94,42 @@ class OrderPlacementService
                     $product = $products->get($productId);
                     $quantity = $quantities->get($productId, 0);
 
-                    if (! $product || ! $product->is_active) {
-                        throw ValidationException::withMessages(['cart' => 'Một sản phẩm trong giỏ đã ngừng kinh doanh. Vui lòng xóa sản phẩm đó.']);
+                    if (! $product || $product->trashed() || ! $product->is_active) {
+                        throw ValidationException::withMessages([
+                            'cart' => ($product?->name ?? 'Một sản phẩm trong giỏ').' đã ngừng kinh doanh. Vui lòng xóa sản phẩm đó.',
+                        ]);
                     }
 
-                    if ($product->stock < $quantity) {
+                    if ((int) $product->stock < $quantity) {
                         throw ValidationException::withMessages([
                             'cart' => "{$product->name} không đủ hàng: cần {$quantity}, hiện còn {$product->stock}.",
                         ]);
                     }
                 }
 
-                $subtotal = 0.0;
-                $lineData = [];
+                $subtotalMinorUnits = 0;
+                $itemSnapshots = [];
                 foreach ($productIds as $productId) {
                     $product = $products->get($productId);
                     $quantity = $quantities->get($productId);
-                    $unitPrice = (float) $product->final_price;
-                    $lineTotal = round($unitPrice * $quantity, 2);
-                    $subtotal += $lineTotal;
-                    $image = $product->images->firstWhere('is_primary', true) ?? $product->images->first();
+                    $unitPriceMinorUnits = Money::finalProductUnitPrice(
+                        (string) $product->getRawOriginal('price'),
+                        (int) $product->discount_percent
+                    );
+                    $lineTotalMinorUnits = $unitPriceMinorUnits * $quantity;
+                    $subtotalMinorUnits += $lineTotalMinorUnits;
 
-                    $lineData[] = [
-                        'product' => $product,
+                    $itemSnapshots[] = [
+                        'product_id' => $product->id,
+                        'product_name' => $product->name,
+                        'product_image' => $product->primaryImage?->path ?? $product->image,
+                        'sku' => $product->sku,
                         'quantity' => $quantity,
-                        'unit_price' => $unitPrice,
-                        'line_total' => $lineTotal,
-                        'image' => $image?->path,
+                        'unit_price' => Money::fromMinorUnits($unitPriceMinorUnits),
+                        'line_total' => Money::fromMinorUnits($lineTotalMinorUnits),
                     ];
                 }
+                $subtotal = Money::fromMinorUnits($subtotalMinorUnits);
 
                 $address = implode(', ', array_filter([
                     trim($shipping['address_line']),
@@ -112,16 +138,20 @@ class OrderPlacementService
                     trim($shipping['province']),
                 ]));
                 if (mb_strlen($address) > 500) {
-                    throw ValidationException::withMessages(['address_line' => 'Địa chỉ giao hàng quá dài. Vui lòng rút gọn địa chỉ.']);
+                    throw ValidationException::withMessages([
+                        'address_line' => 'Địa chỉ giao hàng quá dài. Vui lòng rút gọn địa chỉ.',
+                    ]);
                 }
-                $shippingFee = 0.0;
-                $coupon = is_string($couponCode) && trim($couponCode) !== ''
-                    ? $this->couponService->redeemInTransaction($couponCode, $subtotal)
-                    : null;
-                $discountAmount = (float) ($coupon['discount_amount'] ?? 0);
-                $isOnlinePayment = $shipping['payment_method'] !== 'cod';
-                $paymentExpiresAt = $isOnlinePayment ? now()->addMinutes(30) : null;
 
+                $coupon = $lockedCoupon
+                    ? $this->couponService->redeemInTransaction($lockedCoupon, $subtotal)
+                    : null;
+                $discountAmount = $coupon['discount_amount'] ?? '0.00';
+                $shippingFee = '0.00';
+                $totalMinorUnits = $subtotalMinorUnits
+                    + Money::toMinorUnits($shippingFee)
+                    - Money::toMinorUnits($discountAmount);
+                $paymentExpiresAt = $shipping['payment_method'] === 'cod' ? null : now()->addMinutes(30);
                 $order = Order::query()->create([
                     'order_code' => 'AL-'.now()->format('ymdHis').'-'.Str::upper(Str::random(5)),
                     'idempotency_key' => $idempotencyKey,
@@ -133,7 +163,7 @@ class OrderPlacementService
                     'subtotal' => $subtotal,
                     'shipping_fee' => $shippingFee,
                     'discount_amount' => $discountAmount,
-                    'total' => $subtotal + $shippingFee - $discountAmount,
+                    'total' => Money::fromMinorUnits($totalMinorUnits),
                     'status' => 'preparing',
                     'payment_method' => $shipping['payment_method'],
                     'payment_status' => 'pending',
@@ -141,32 +171,16 @@ class OrderPlacementService
                     'customer_note' => $shipping['note'] ?? null,
                 ]);
 
-                foreach ($lineData as $line) {
-                    /** @var Product $product */
-                    $product = $line['product'];
-                    $orderItem = OrderItem::query()->create([
-                        'order_id' => $order->id,
-                        'product_id' => $product->id,
-                        'product_name' => $product->name,
-                        'product_image' => $line['image'],
-                        'sku' => $product->sku,
-                        'quantity' => $line['quantity'],
-                        'unit_price' => $line['unit_price'],
-                        'line_total' => $line['line_total'],
-                    ]);
+                $now = now();
+                $orderItems = array_map(fn (array $item): array => [
+                    'order_id' => $order->id,
+                    ...$item,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ], $itemSnapshots);
+                OrderItem::query()->insert($orderItems);
 
-                    $product->decrement('stock', $line['quantity']);
-
-                    ProductStockMovement::query()->create([
-                        'product_id' => $product->id,
-                        'order_item_id' => $orderItem->id,
-                        'movement_type' => 'order_deducted',
-                        'direction' => 'out',
-                        'quantity' => $line['quantity'],
-                        'actor_user_id' => $user->id,
-                        'note' => "Trừ tồn kho cho đơn {$order->order_code}",
-                    ]);
-                }
+                $this->stockService->deductForOrder($order, $user);
 
                 Payment::query()->create([
                     'order_id' => $order->id,
@@ -188,17 +202,66 @@ class OrderPlacementService
 
                 $cartRows->each->delete();
 
-                return $order->load('items', 'payments');
+                return [$order->load('items', 'payments', 'user'), true];
             }, 3);
-        } catch (QueryException $exception) {
-            // A unique-key collision from a simultaneous repeat request is an
-            // idempotent replay only when the original order now exists.
-            $existingOrder = Order::query()->where('idempotency_key', $idempotencyKey)->first();
-            if ($existingOrder && $existingOrder->user_id === $user->id) {
-                return $existingOrder;
+        } catch (UniqueConstraintViolationException $exception) {
+            $order = Order::query()
+                ->where('idempotency_key', $idempotencyKey)
+                ->where('user_id', $user->id)
+                ->first();
+
+            if (! $order) {
+                throw $exception;
             }
 
-            throw $exception;
+            $order = $order->load('items', 'payments', 'user');
+            $created = false;
+        }
+
+        if (! $order) {
+            $order = Order::query()
+                ->where('idempotency_key', $idempotencyKey)
+                ->where('user_id', $user->id)
+                ->first();
+
+            if (! $order) {
+                throw ValidationException::withMessages([
+                    'cart' => 'Giỏ hàng vừa được đặt ở một yêu cầu khác. Hãy tải lại trang đơn hàng.',
+                ]);
+            }
+
+            $order = $order->load('items', 'payments', 'user');
+            $created = false;
+        }
+
+        if ($created) {
+            $this->queueConfirmationMail($order);
+        }
+
+        return $order;
+    }
+
+    private function assertOrderOwnerAndLoad(Order $order, User $user): Order
+    {
+        if ($order->user_id !== $user->id) {
+            throw ValidationException::withMessages([
+                'checkout' => 'Mã xác nhận đơn hàng không hợp lệ. Vui lòng tải lại trang thanh toán.',
+            ]);
+        }
+
+        return $order->load('items', 'payments', 'user');
+    }
+
+    private function queueConfirmationMail(Order $order): void
+    {
+        try {
+            Mail::to($order->user->email)
+                ->queue((new OrderConfirmationMail($order))->afterCommit());
+        } catch (Throwable $exception) {
+            Log::error('Could not queue order confirmation email.', [
+                'order_id' => $order->id,
+                'exception' => $exception::class,
+            ]);
         }
     }
 

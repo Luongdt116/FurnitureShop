@@ -21,3 +21,14 @@ Giỏ hiện có dùng `CartController` cho `GET /cart`, `POST /cart/add`, `PATC
 `AuthController@login/register` lưu session ID guest trước khi xác thực và regenerate session, rồi gọi `CartService::mergeGuestCart()` trong transaction. Dòng trùng được giới hạn theo stock đã khóa; dòng hết hàng/ngừng bán được giữ ở guest session, thông báo rõ để khách xử lý. `CartCouponController` dùng `CouponService` với subtotal lấy lại từ DB; `OrderPlacementService` kiểm tra và redeem lại mã trong transaction đặt hàng. Không nhận discount/total từ browser.
 
 Lệnh dọn giỏ guest: `cart:prune-guest`, xóa theo `chunkById(500)` các dòng guest quá hạn; lịch chạy hằng ngày được khai báo trong `routes/console.php`.
+
+## TV2 — Checkout và đặt đơn
+
+Giữ URI/name hiện tại khi ghép route chung:
+
+| Method | URI | Route name | Controller action | Middleware |
+| --- | --- | --- | --- | --- |
+| GET | `/checkout` | `checkout.index` | `CheckoutController@index` | `web`, `auth`, `active` |
+| POST | `/checkout/process` | `checkout.process` | `CheckoutController@store` | `web`, `auth`, `active`, `throttle:checkout` |
+
+`CheckoutFormRequest` chỉ nhận dữ liệu giao nhận đã validate, `PaymentMethod` enum và UUID khớp session. Controller lưu UUID vào hidden field và giữ một nhóm nhỏ key đã hoàn tất để POST lặp redirect về cùng đơn. `OrderPlacementService` thực hiện PRG; trong transaction khóa coupon (nếu có), rồi product theo ID tăng dần, kiểm tra lại active/giá/discount/stock, snapshot địa chỉ và line items, tạo order/payment/history, gọi `StockService::deductForOrder()` và xóa các dòng giỏ đã đặt. Email chỉ được queue sau commit.
