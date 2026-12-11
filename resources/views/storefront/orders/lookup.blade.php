@@ -16,7 +16,7 @@
             @error('lookup')
                 <div class="alert alert-danger" role="alert" id="orders-lookup-error">{{ $message }}</div>
             @enderror
-            <form action="{{ url('/orders-lookup') }}" method="POST" id="orders-lookup-form">
+            <form action="{{ route('orders.lookup.verify') }}" method="POST" id="orders-lookup-form">
                 @csrf
                 <div class="row g-3 align-items-end">
                     <div class="col-md-5">

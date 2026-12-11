@@ -4,7 +4,7 @@ Phạm vi: tra cứu đơn, danh sách/chi tiết đơn, hủy, đổi trả, ho
 
 ## Trạng thái hiện tại
 
-TV3 Task 2 đang **chờ cả TV1 và TV2**: TV1 ghép GET/POST `/orders-lookup` theo route contract; TV2 bàn giao/xác nhận `OrderStatus` Enum. Chỉ tiếp tục xác minh end-to-end và đóng Task 2 sau khi đủ hai đầu vào này. Chưa chuyển sang Task 3.
+TV3 Task 2 đã ghép GET/POST `/orders-lookup` theo route contract trên nhánh `Duc_Luong` ngày 2026-12-11. Task vẫn **chờ TV2 bàn giao `OrderStatus` Enum và kiểm thử trên Docker/MySQL `furniture_test`**; chưa chuyển sang Task 3.
 
 ## Task implementation records
 
@@ -31,3 +31,12 @@ Giữ nguyên scope/contract ở phần trên. Khi một task được mapping v
 - Đã xác minh: `php -l` sạch trên 9 file PHP đã thêm/sửa; `git diff --check` sạch. Không chạy tests/DB do Docker daemon hiện không kết nối được; route guest chưa chạy end-to-end vì TV1 chưa ghép contract.
 - Còn thiếu hoặc blocker: TV1 cần ghép GET/POST guest lookup vào `routes/web.php`; TV2 OrderStatus Enum chưa có trong nhánh này, nên `OrderStatusDisplay` hiện chỉ ánh xạ đúng năm giá trị đã có trong schema và cần chuyển sang Enum khi TV2 bàn giao. Kiểm thử yêu cầu thuộc task xác minh sau.
 - Bước tiếp theo / thành viên phụ thuộc: Chờ TV1 tích hợp route contract và TV2 xác nhận Enum. Khi cả hai hoàn tất, kiểm tra GET/POST guest lookup cùng status mapping trong Docker, cập nhật lại trạng thái Task 2; chưa bắt đầu Task 3 trước khi người dùng xác nhận.
+
+## 2026-12-11 — TV3 / TASK 2 cập nhật: ghép route lookup — Chờ TV2 và kiểm thử
+
+- File đã sửa: `routes/web.php` (GET `/orders-lookup` → `OrderLookupController@index`; POST → `OrderLookupController@verify` với `throttle:orders-lookup`), `resources/views/storefront/orders/lookup.blade.php` (form dùng `route('orders.lookup.verify')`), `tests/Feature/Orders/CustomerOrderAndLookupTest.php` (route binding/throttle, phone lookup và che PII, lookup sai xóa session cũ, ownership danh sách/chi tiết, yêu cầu lý do và hủy qua service).
+- Luồng MVC thực tế: guest GET → `OrderLookupController@index` → form Blade; POST → throttle → `LookupOrderRequest` → controller chuẩn hóa và xác minh order/contact → session 10 phút → redirect GET hiển thị kết quả đã che thông tin. Khách đăng nhập xem đơn qua route auth/active → `OrderController` scoped theo customer; hủy gọi `CancellationService`.
+- Route/schema/service contract thay đổi: không đổi URI, field hay schema; route contract đã được ghép trên nhánh này. TV1 vẫn là owner chung của registry cho thay đổi tiếp theo.
+- Đã xác minh: `php -l` cho route và test file sạch; `git diff --check` sạch. Chưa có kết quả runtime cho test mới vì Docker API trong phiên Codex từ chối kết nối.
+- Còn thiếu hoặc blocker: TV2 `OrderStatus` Enum chưa có; adapter `OrderStatusDisplay` còn tạm. Chưa chạy `route:list`, feature test hoặc full test suite.
+- Bước tiếp theo / thành viên phụ thuộc: lấy Enum TV2, chạy `docker compose exec app php artisan test --filter=CustomerOrderAndLookupTest`, sau đó full `php artisan test`, Pint và `route:list`. Chưa đóng Task 2/chuyển Task 3 cho tới khi đạt kiểm thử.

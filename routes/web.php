@@ -14,6 +14,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\OrderCancellationController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderLookupController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\ReturnRequestController;
@@ -228,9 +229,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 });
 
 // Guest order lookup
-Route::get('/orders-lookup', function () {
-    return view('storefront.account', ['tab' => 'orders']);
-})->name('orders.lookup');
+Route::get('/orders-lookup', [OrderLookupController::class, 'index'])->name('orders.lookup');
+Route::post('/orders-lookup', [OrderLookupController::class, 'verify'])
+    ->middleware('throttle:orders-lookup')
+    ->name('orders.lookup.verify');
 
 // =========================================================================
 // SECTION 5: ADMIN PORTAL & REPORTS (Module 1, Teammate 2 & Teammate 3)

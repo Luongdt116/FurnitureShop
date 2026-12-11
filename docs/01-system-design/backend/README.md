@@ -53,6 +53,12 @@ HTTP → routes/web.php → middleware → FormRequest → Policy → Controller
 - Route contract changed for TV1, but TV3 did not edit `routes/web.php`: TV1 must replace the current GET closure with `OrderLookupController@index` and add POST `/orders-lookup` → `OrderLookupController@verify`, name `orders.lookup.verify`, middleware `throttle:orders-lookup`. Until that integration lands, guest lookup is not reachable end-to-end.
 - The TV2 OrderStatus enum is still absent on this branch. `OrderStatusDisplay` maps only the five persisted DB values as a temporary display adapter; it must be connected to TV2's enum after handoff. No schema change.
 
+### 2026-12-11 update — guest lookup route integration
+
+- After the route handoff was checked against the branch, the remaining GET closure was replaced with `OrderLookupController@index`; POST `/orders-lookup` now targets `OrderLookupController@verify` with `throttle:orders-lookup`. The lookup form posts to `route('orders.lookup.verify')`.
+- Added `CustomerOrderAndLookupTest` for route binding/throttle, verified phone lookup and masking, generic failure/session clearing, customer order ownership, and cancellation validation/service behavior. PHP syntax and `git diff --check` pass; Docker runtime tests are pending because the local Docker API is unavailable to this session.
+- The TV2 `OrderStatus` enum is still missing. Task 2 remains pending until TV2 handoff and MySQL `furniture_test` runs pass.
+
 ## Mapping task → phase README
 
 Sau mỗi mục TASK hoàn tất, cập nhật đúng phase README dưới `docs/02-backend/` theo bảng. Nếu một task chạm hai boundary, cập nhật cả hai phase liên quan.

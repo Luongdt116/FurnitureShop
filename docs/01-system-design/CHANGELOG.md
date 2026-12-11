@@ -89,3 +89,9 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 - Schema chưa có cờ đối soát cho IPN trả paid sau hủy/hết hạn, nên thêm migration mới `2026_12_10_000001_add_reconciliation_flag_to_payments_table.php`; callback lưu `needs_reconciliation=true` cùng trạng thái `refund_pending`.
 - Cập nhật `Payment` cast/fillable và các contract trong backend/shared README. Không đổi route, không sửa migration cũ, không đổi `CancellationService` signature. Frontend contract không đổi.
 - Kiểm tra hiện tại: rà soát migration/schema và các luồng callback/hủy; `php -l` các file PHP liên quan và `git diff --check` đạt. PHPUnit và xác minh migration trên MySQL `furniture_test` còn chờ.
+
+## 2026-12-11 — TV3 TASK 2 cập nhật: ghép guest lookup routes
+
+- Sau khi kiểm tra nhánh, route GET `/orders-lookup` vẫn là closure và route POST chưa được đăng ký. Đã ghép GET tới `OrderLookupController@index` và POST tới `OrderLookupController@verify` với `throttle:orders-lookup`; không đổi URI/field/schema contract.
+- Form tra cứu chuyển sang dùng named route `orders.lookup.verify`; thêm `CustomerOrderAndLookupTest` cho route binding/throttle, lookup và che PII, session verification, ownership đơn và luồng hủy.
+- Kiểm tra cú pháp PHP và `git diff --check` pass. Chưa chạy test/route:list trong Docker do Docker API không khả dụng trong phiên Codex. Task 2 còn chờ Enum `OrderStatus` của TV2 và kiểm thử MySQL `furniture_test`.
