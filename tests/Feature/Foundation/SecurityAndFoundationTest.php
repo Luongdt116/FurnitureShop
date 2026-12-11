@@ -47,9 +47,14 @@ class SecurityAndFoundationTest extends TestCase
             $limiter = RateLimiter::limiter($limiterName);
             $this->assertNotNull($limiter, "Missing rate limiter [{$limiterName}].");
 
-            $limit = $limiter($request);
-            $this->assertNotNull($limit);
-            $this->assertStringContainsString('203.0.113.10', (string) $limit->key);
+            $limits = $limiter($request);
+            $this->assertNotNull($limits);
+            $limits = is_array($limits) ? $limits : [$limits];
+            $this->assertNotEmpty($limits);
+
+            foreach ($limits as $limit) {
+                $this->assertStringContainsString('203.0.113.10', (string) $limit->key);
+            }
         }
     }
 
