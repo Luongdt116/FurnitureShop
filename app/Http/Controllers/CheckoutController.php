@@ -64,12 +64,7 @@ class CheckoutController extends Controller
         $request->session()->forget('pending_guest_cart_session_id');
         $request->session()->forget('cart');
         $request->session()->forget('applied_coupon');
-        $completedKeys = $request->session()->get('checkout.completed_idempotency_keys', []);
-        $completedKeys[] = $shipping['idempotency_key'];
-        $request->session()->put('checkout.completed_idempotency_keys', array_slice(array_values(array_unique($completedKeys)), -5));
-        if ($request->session()->get('checkout.idempotency_key') === $shipping['idempotency_key']) {
-            $request->session()->forget('checkout.idempotency_key');
-        }
+        $request->session()->forget('checkout.idempotency_key');
 
         $message = "Đặt hàng thành công. Mã đơn: {$order->order_code}";
         if ($order->payment_method !== 'cod' && $order->payment_expires_at) {

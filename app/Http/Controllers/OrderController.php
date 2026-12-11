@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Orders\CancelOrderRequest;
+use App\Http\Requests\Orders\OrderIndexRequest;
 use App\Models\Order;
 use App\Services\CancellationService;
 use App\Support\OrderStatusDisplay;
-use App\Http\Requests\Orders\CancelOrderRequest;
-use App\Http\Requests\Orders\OrderIndexRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +32,7 @@ class OrderController extends Controller
                 'quantity',
                 'unit_price',
                 'line_total',
-            ]), 'latestPayment:id,order_id,method,status,amount,paid_at,payment_expires_at'])
+            ]), 'latestPayment:id,order_id,method,status,amount,paid_at'])
             ->withCount('items')
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->latest()
@@ -49,7 +49,7 @@ class OrderController extends Controller
             ->with([
                 'items:id,order_id,product_id,product_name,product_image,sku,quantity,unit_price,line_total',
                 'items.review',
-                'latestPayment:id,order_id,method,status,amount,transaction_code,paid_at,refunded_at,payment_expires_at',
+                'latestPayment:id,order_id,method,status,amount,transaction_code,paid_at,refunded_at',
                 'statusHistories' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
                 'statusHistories.changedBy:id,name',
             ])

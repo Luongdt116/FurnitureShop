@@ -41,7 +41,7 @@
                 <header class="order-card-header">
                     <div class="order-meta-info">
                         <span class="order-id-tag">Mã đơn <strong>{{ $order->order_code }}</strong></span>
-                        <span>Đặt ngày {{ $order->created_at?->format('d/m/Y H:i') }}</span>
+                        <span>Đặt ngày {{ $order->created_at?->copy()->timezone(config('app.display_timezone', 'Asia/Ho_Chi_Minh'))->format('d/m/Y H:i') }}</span>
                     </div>
                     <x-badge :variant="$statusVariant" id="orders-status-{{ $order->id }}">
                         {{ $statusLabel }}

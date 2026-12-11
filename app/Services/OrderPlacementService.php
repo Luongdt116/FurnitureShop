@@ -151,7 +151,6 @@ class OrderPlacementService
                 $totalMinorUnits = $subtotalMinorUnits
                     + Money::toMinorUnits($shippingFee)
                     - Money::toMinorUnits($discountAmount);
-                $paymentExpiresAt = $shipping['payment_method'] === 'cod' ? null : now()->addMinutes(30);
                 $order = Order::query()->create([
                     'order_code' => 'AL-'.now()->format('ymdHis').'-'.Str::upper(Str::random(5)),
                     'idempotency_key' => $idempotencyKey,
@@ -167,9 +166,17 @@ class OrderPlacementService
                     'status' => 'preparing',
                     'payment_method' => $shipping['payment_method'],
                     'payment_status' => 'pending',
-                    'payment_expires_at' => $paymentExpiresAt,
+                    'payment_expires_at' => null,
                     'customer_note' => $shipping['note'] ?? null,
                 ]);
+
+                $paymentExpiresAt = $shipping['payment_method'] === 'cod'
+                    ? null
+                    : $order->created_at->copy()->addMinutes(30);
+                if ($paymentExpiresAt !== null) {
+                    $order->payment_expires_at = $paymentExpiresAt;
+                    $order->save();
+                }
 
                 $now = now();
                 $orderItems = array_map(fn (array $item): array => [
@@ -188,7 +195,6 @@ class OrderPlacementService
                     'provider' => $shipping['payment_method'] === 'cod' ? 'cash_on_delivery' : 'demo',
                     'status' => 'pending',
                     'amount' => $order->total,
-                    'payment_expires_at' => $paymentExpiresAt,
                 ]);
 
                 OrderStatusHistory::query()->create([
