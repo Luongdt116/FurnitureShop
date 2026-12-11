@@ -5,12 +5,9 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\Order;
-use App\Models\OrderItem;
-use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ReturnRequest;
-use App\Models\Review;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -243,7 +240,7 @@ class FurnitureShopSeeder extends Seeder
                         'path' => $imgPath,
                     ],
                     [
-                        'alt_text' => $product->name . ' - góc chụp ' . ($index + 1),
+                        'alt_text' => $product->name.' - góc chụp '.($index + 1),
                         'sort_order' => $index,
                         'is_primary' => $index === 0,
                     ]

@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -80,6 +80,7 @@ class Product extends Model
         if ($this->discount_percent > 0) {
             return round($this->price * (1 - ($this->discount_percent / 100)), -3);
         }
+
         return (float) $this->price;
     }
 }

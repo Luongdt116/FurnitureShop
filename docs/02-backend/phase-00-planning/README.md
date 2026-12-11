@@ -61,3 +61,15 @@ Tuan6 là nguồn tham khảo giao diện ngoài repo, không phải tài liệu
 ## Task implementation records
 
 Giữ scope/contract trong V3. Khi task được mapping vào phase này và đạt, thêm dated record theo `../PHASE_UPDATE_TEMPLATE.md`; ghi file thực sự tạo/sửa, MVC flow, contract, bằng chứng và bước tiếp theo.
+
+## 2026-12-09 — TV1 / TASK 1: Khảo sát dự án và đối chiếu index — Đạt
+
+- File tạo mới: `database/migrations/2026_12_09_000001_add_missing_storefront_and_coupon_indexes.php`.
+- File đã sửa: không sửa migration cũ, không sửa file nghiệp vụ TV2/TV3.
+- Luồng MVC thực tế: đối chiếu `routes/web.php` → `bootstrap/app.php` / `AppServiceProvider` → `StorefrontController`, `Admin\DashboardController`, `Admin\ReportController` → `RevenueCalculationService` → Models & MySQL 8.0 (`furniture` + `furniture_test`).
+- Route/schema/service contract thay đổi: bổ sung additive indexes chưa tồn tại cho phạm vi TV1 (`idx_categories_active_sort`, `idx_products_active_price`, `idx_products_active_discount`, `idx_products_name`, `idx_coupons_active_schedule`); không đổi route/service contract giữa các thành viên.
+- Đã xác minh:
+  - Tạo và cấp quyền DB riêng `furniture_test`, chạy đầy đủ 12 migrations trên cả `furniture` và `furniture_test`.
+  - `EXPLAIN` trước/sau trên MySQL 8.0: `categories` active menu chuyển từ `ALL / Using filesort` sang `ref` (`idx_categories_active_sort`); tìm kiếm tiền tố `products.name LIKE 'Sofa%'` chuyển từ `ALL` sang `range` (`idx_products_name`); lọc `coupons` hiệu lực dùng `range` (`idx_coupons_active_schedule`). Ghi nhận bảng `orders` hiện quét theo phạm vi ngày (thuộc boundary TV2/TV3 nên TV1 không tạo migration đụng `orders`).
+- Còn thiếu hoặc blocker: bảng `newsletter_subscribers` sẽ được tạo cùng index unique `email` ở TASK 5.
+- Bước tiếp theo / thành viên phụ thuộc: chuyển sang TASK 3 & TASK 5 (Storefront cache/escape/whitelist, trang công khai & Newsletter).

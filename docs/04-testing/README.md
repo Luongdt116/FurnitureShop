@@ -27,3 +27,12 @@ docker compose exec app php artisan test
 ```
 
 Không chạy `migrate:fresh` trên database phát triển. Khi ghi kết quả, nêu lệnh, môi trường, commit SHA, test count/pass/fail, hạn chế và liên kết run CI.
+
+## Bằng chứng kiểm thử đã bàn giao của TV1 (2026-12-10)
+
+- **Môi trường:** Docker Compose MySQL 8.0 (`furniture_test`), PHP 8.3.x (`furniture_app`) & GitHub Actions `ubuntu-latest` (`.github/workflows/ci.yml`, lịch sử từ CI Run `#1` commit `60457fe`, `#2` commit `f0a4c21` trở đi).
+- **Lệnh thực thi:** `docker compose exec app php artisan test` và `./vendor/bin/pint --test`.
+- **Kết quả TV1:** **30 tests passed (412 assertions)**, Pint **PASS (73 files)**:
+  - *Unit tests:* `FoundationSupportTest` (`CacheKeys`, `SqlLike`, `WhitelistsQueryParams`), `CsvSanitizerTest`, `CouponServiceUnitTest`, `RevenueCalculationServiceUnitTest` (xác minh không nhân đôi doanh thu gộp khi 1 đơn có nhiều yêu cầu hoàn tiền).
+  - *Feature & Query Budget tests:* `SecurityAndFoundationTest`, `StorefrontModuleTest` (`assertMaxQueries(8)` trang chủ/catalog, `assertMaxQueries(4)` suggestions, `assertMaxQueries(12)` chi tiết sản phẩm, tồn kho realtime không cache, ẩn trả `404`), `PublicPagesAndNewsletterTest`, `NewsletterRateLimitTest` (`HTTP 429`), `DashboardAndRevenueReportTest` (giới hạn 366 ngày, streaming CSV BOM + chống CSV injection), `AdminCatalogAndCouponTest` (upload PNG nhị phân, chặn SVG/ảnh giả, cầu nối `product_stock_movements` `admin_adjustment`, `CouponService::redeemInTransaction` `lockForUpdate()`).
+  - *RBAC Matrix:* `Tv1RbacMatrixTest` kiểm chứng truy cập trực tiếp HTTP trên toàn bộ **20 endpoint của TV1** với đủ 4 trạng thái `guest` (`302 /login`), `customer` active (`403`), `admin` bị khóa `is_active = false` (`403`), và `admin` active (`200`/`302`).
