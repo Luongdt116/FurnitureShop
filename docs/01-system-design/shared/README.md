@@ -22,7 +22,7 @@ Không xóa entry cũ; thêm entry mới để người tiếp tục có thể h
 ## Hợp đồng FE–BE đã chốt cho prompt V3
 
 - Checkout hiện gửi `idempotency_key`, `recipient_name`, `phone`, `province`, `district`, `ward`, `address_line`, `note` và `payment_method` (`cod` hoặc `online_demo`; từ chối phương thức không có trong form FE hiện tại). Backend xác thực đăng nhập, tính lại giá/tồn kho ở server, và lưu snapshot địa chỉ từ các trường này; không bắt buộc `address_id` vì form hiện tại không gửi trường đó. Địa chỉ đã lưu có thể dùng để điền sẵn mà không đổi bố cục.
-- Form đổi trả hiện gửi đúng một file tùy chọn tên `evidence`, ảnh JPEG/PNG/WebP tối đa 4 MB; Backend validate cùng hợp đồng và lưu ảnh mới ở vùng private. Dùng cột `return_requests.evidence_image` hiện có nếu đủ; chỉ thêm schema sau khi xác minh thật sự thiếu, giữ khả năng đọc an toàn dữ liệu legacy.
+- Form đổi trả gửi một file tùy chọn `evidence` (JPEG/PNG/WebP tối đa 4 MB), lưu ảnh mới vào private local disk trong `return_requests.evidence_image`. `GET /orders/{order}/returns/{returnRequest}/evidence` (`orders.returns.evidence`) chỉ cho chủ đơn hoặc admin xem qua `auth/active`; endpoint có kiểm soát tiếp tục đọc được path legacy. Không đổi schema.
 - Nhận xét đánh giá giới hạn 1.000 ký tự ở cả `maxlength` phía Blade và validation server.
 - Kiểm thử chạy bằng MySQL trên `furniture_test`; `Tests\TestCase` dừng trước khi boot/migrate nếu connection không phải MySQL hoặc tên DB không kết thúc `_test`.
 
@@ -31,7 +31,7 @@ Không xóa entry cũ; thêm entry mới để người tiếp tục có thể h
 
 Schema hiện có các role `customer`/`admin`; guest là trạng thái chưa đăng nhập, không phải DB role. Không tự thêm role hoặc package RBAC khi chưa có quyết định. Guest được xem catalog/giỏ guest/chatbot giới hạn và tra cứu đơn sau xác minh; customer chỉ truy cập dữ liệu sở hữu; admin phải có role admin và active. Route dùng middleware, bản ghi dùng Policy/Gate/ownership query; test cả allow/deny và IDOR qua URL/API.
 
-Guest order lookup contract: `GET /orders-lookup` renders the form/result, `POST /orders-lookup` accepts `order_code` + `contact` (phone or email) and uses the named `orders-lookup` limiter keyed by IP and normalized order code. Wrong code/contact share one message. Success stores only the exact order ID in the server session for 10 minutes; guest output masks phone/address and omits payment details. The GET route still needs TV1 to replace its current closure and wire POST from the route contract; no common route file was edited by TV3.
+Guest order lookup contract: `GET /orders-lookup` renders the form/result, `POST /orders-lookup` accepts `order_code` + `contact` (phone or email) and uses the named `orders-lookup` limiter keyed by IP and normalized order code. Wrong code/contact share one message. Success stores only the exact order ID in the server session for 10 minutes; guest output masks phone/address and omits payment details. GET/POST are integrated to `OrderLookupController` on branch `Duc_Luong` and named `orders.lookup` / `orders.lookup.verify`.
 
 ## Gemini chatbot contract
 

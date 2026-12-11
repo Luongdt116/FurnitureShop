@@ -95,3 +95,21 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 - Sau khi kiểm tra nhánh, route GET `/orders-lookup` vẫn là closure và route POST chưa được đăng ký. Đã ghép GET tới `OrderLookupController@index` và POST tới `OrderLookupController@verify` với `throttle:orders-lookup`; không đổi URI/field/schema contract.
 - Form tra cứu chuyển sang dùng named route `orders.lookup.verify`; thêm `CustomerOrderAndLookupTest` cho route binding/throttle, lookup và che PII, session verification, ownership đơn và luồng hủy.
 - Kiểm tra cú pháp PHP và `git diff --check` pass. Chưa chạy test/route:list trong Docker do Docker API không khả dụng trong phiên Codex. Task 2 còn chờ Enum `OrderStatus` của TV2 và kiểm thử MySQL `furniture_test`.
+
+## 2026-12-11 — TV3 TASK 2 cập nhật: dùng OrderStatus Enum của TV2
+
+- Sau khi TV2 merge Enum vào `main` (commit `398a87b`), cập nhật `App\Support\OrderStatusDisplay::labels()` dùng `App\Enums\OrderStatus::cases()` và `label()` thay cho danh sách status tạm.
+- Bộ lọc và View orders nay dùng chung status contract; không đổi schema hay URI. Task 2 vẫn chờ chạy test mới/full suite trên MySQL `furniture_test` trước khi đóng hoặc chuyển sang Task 3.
+
+## 2026-12-11 — TV3 hoàn tất TASK 2: đơn khách và tra cứu vãng lai
+
+- Nối `OrderStatusDisplay` với Enum TV2 và route guest lookup GET/POST; sửa `OrderController` dùng `Gate::authorize()` phù hợp base Controller hiện tại.
+- Xác minh Docker: `CustomerOrderAndLookupTest` 5 passed (37 assertions), full suite 35 passed (462 assertions), Pint 3 files PASS và `route:list --name=orders.lookup` đăng ký đủ GET/POST.
+- Không đổi schema. Cập nhật phase 05, backend design và progress tracker; tại thời điểm ghi nhận Task 3 chưa bắt đầu, xem entry Task 3 phía dưới.
+
+## 2026-12-11 — TV3 hoàn tất TASK 3: đổi trả, hoàn tiền và đánh giá
+
+- Không cần migration mới: schema hiện có hỗ trợ nhiều yêu cầu trên một đơn, dòng sản phẩm/số lượng, ảnh, trạng thái, phản hồi admin và refund amount; không tạo lại unique constraint cho return_requests.order_id.
+- Ảnh bằng chứng mới được lưu private; thêm route orders.returns.evidence chỉ chủ đơn hoặc admin active xem được, đồng thời hỗ trợ đọc dữ liệu path cũ có kiểm quyền.
+- Kiểm thử chứng minh nhiều request không vượt số lượng đã mua, không ghi stock ở request/approval/received/inspected, chỉ ghi movement ở inspected → completed; review sai đơn/chưa giao bị từ chối, review trùng trả validation.
+- Bằng chứng Docker: 4 test mục 3 passed (53 assertions), toàn bộ suite 39 passed (515 assertions), Pint PASS. Ghi nhận tại phase 05, shared/frontend design, route contract và backend progress.

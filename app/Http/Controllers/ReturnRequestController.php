@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\ReturnRequest as CustomerReturnRequest;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +38,27 @@ class ReturnRequestController extends Controller
             ->firstOrFail();
 
         return view('storefront.returns.show', compact('order', 'returnRequest'));
+    }
+
+    public function evidence(Request $request, Order $order, CustomerReturnRequest $returnRequest)
+    {
+        abort_unless((int) $returnRequest->order_id === (int) $order->id, 404);
+
+        $user = $request->user();
+        $ownsOrder = $user->orders()->whereKey($order->getKey())->exists();
+        $ownsReturn = $ownsOrder && (int) $returnRequest->user_id === (int) $user->id;
+        abort_unless($user->isAdmin() || $ownsReturn, 404);
+
+        $path = (string) $returnRequest->evidence_image;
+        abort_unless(Str::startsWith($path, 'returns/evidence/') && ! str_contains($path, '..'), 404);
+
+        $disk = Storage::disk('local')->exists($path) ? 'local' : 'public';
+        abort_unless(Storage::disk($disk)->exists($path), 404);
+
+        return Storage::disk($disk)->response($path, null, [
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+        ], 'inline');
     }
 
     public function store(Request $request, Order $order): RedirectResponse
@@ -119,11 +139,11 @@ class ReturnRequestController extends Controller
                 }
 
                 if ($request->hasFile('evidence')) {
-                    $storedEvidence = $request->file('evidence')->store('returns/evidence', 'public');
+                    $storedEvidence = $request->file('evidence')->store('returns/evidence', 'local');
                 }
 
                 $returnRequest = $ownedOrder->returnRequests()->create([
-                    'return_code' => 'RTN-' . now()->format('Ymd') . '-' . Str::upper(Str::random(6)),
+                    'return_code' => 'RTN-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
                     'user_id' => $user->id,
                     'return_type' => $validated['return_type'],
                     'status' => 'requested',
@@ -145,13 +165,13 @@ class ReturnRequestController extends Controller
             });
         } catch (QueryException $exception) {
             if ($storedEvidence) {
-                Storage::disk('public')->delete($storedEvidence);
+                Storage::disk('local')->delete($storedEvidence);
             }
 
             throw $exception;
         } catch (\Throwable $exception) {
             if ($storedEvidence) {
-                Storage::disk('public')->delete($storedEvidence);
+                Storage::disk('local')->delete($storedEvidence);
             }
 
             throw $exception;

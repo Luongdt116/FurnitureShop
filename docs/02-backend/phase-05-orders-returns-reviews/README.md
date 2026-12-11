@@ -4,7 +4,7 @@ Phạm vi: tra cứu đơn, danh sách/chi tiết đơn, hủy, đổi trả, ho
 
 ## Trạng thái hiện tại
 
-TV3 Task 2 đã ghép GET/POST `/orders-lookup` theo route contract trên nhánh `Duc_Luong` ngày 2026-12-11. Task vẫn **chờ TV2 bàn giao `OrderStatus` Enum và kiểm thử trên Docker/MySQL `furniture_test`**; chưa chuyển sang Task 3.
+TV3 Task 2 (đơn khách và tra cứu vãng lai) **Đạt** trên nhánh `Duc_Luong` ngày 2026-12-11. TV3 Task 3 (đổi trả, hoàn tiền và đánh giá) **Đạt** ngày 2026-12-11: dùng schema hiện có, ảnh bằng chứng mới lưu private, truy cập ảnh có kiểm quyền, stock chỉ thay đổi ở bước hoàn tất sau kiểm tra. Feature test và full suite đều đạt.
 
 ## Task implementation records
 
@@ -40,3 +40,25 @@ Giữ nguyên scope/contract ở phần trên. Khi một task được mapping v
 - Đã xác minh: `php -l` cho route và test file sạch; `git diff --check` sạch. Chưa có kết quả runtime cho test mới vì Docker API trong phiên Codex từ chối kết nối.
 - Còn thiếu hoặc blocker: TV2 `OrderStatus` Enum chưa có; adapter `OrderStatusDisplay` còn tạm. Chưa chạy `route:list`, feature test hoặc full test suite.
 - Bước tiếp theo / thành viên phụ thuộc: lấy Enum TV2, chạy `docker compose exec app php artisan test --filter=CustomerOrderAndLookupTest`, sau đó full `php artisan test`, Pint và `route:list`. Chưa đóng Task 2/chuyển Task 3 cho tới khi đạt kiểm thử.
+
+### 2026-12-11 update — nối Enum trạng thái TV2
+
+- `App\Enums\OrderStatus` đã có trên `main` tại commit merge `398a87b`; các case dùng đúng năm giá trị status trong schema và cung cấp `label()`/`allowedNext()`.
+- `App\Support\OrderStatusDisplay::labels()` hiện lấy value/label trực tiếp từ `OrderStatus::cases()`, nên bộ lọc và Views orders dùng chung nguồn trạng thái. Không đổi schema hoặc route contract.
+- Sau khi Enum đã có trên nhánh, feature test riêng và full suite vẫn cần xác minh; kết quả cuối được ghi ở record hoàn tất bên dưới.
+
+## 2026-12-11 — TV3 / TASK 2: đơn khách và tra cứu vãng lai — Đạt
+
+- File sửa/bổ sung: `app/Http/Controllers/OrderController.php` (dùng `Gate::authorize()` đúng với base Controller hiện tại), `app/Support/OrderStatusDisplay.php` (label lấy từ Enum), `routes/web.php` (GET/POST tra cứu), `resources/views/storefront/orders/lookup.blade.php`, `tests/Feature/Orders/CustomerOrderAndLookupTest.php`; đồng bộ route contract và progress/system-design docs.
+- Luồng MVC: khách đăng nhập xem danh sách được paginate và lọc bằng `OrderIndexRequest` → `OrderController@index` truy vấn các đơn thuộc user, eager-load snapshot/payment; chi tiết được scope theo user, tải lịch sử trạng thái/payment/items; hủy validate lý do và gọi `CancellationService`. Khách vãng lai GET nhận form, POST qua throttle xác minh mã đơn + email/SĐT, lưu xác minh có thời hạn trong session, redirect GET chỉ hiển thị dữ liệu đã che.
+- Enum/contract: `OrderStatusDisplay` đọc năm status và label từ `App\Enums\OrderStatus`; không thêm status hoặc schema. Routes giữ URI `/orders-lookup`, field `order_code`/`contact`, tên POST `orders.lookup.verify`; không tự hủy đơn khi hết hạn thanh toán.
+- Đã xác minh trong Docker: `php artisan test --filter=CustomerOrderAndLookupTest` **5 passed (37 assertions)**; toàn bộ `php artisan test` **35 passed (462 assertions)**; Pint `--test` **3 files passed**; `route:list --name=orders.lookup` hiển thị đúng GET và POST.
+- Bước tiếp theo: Task 2 đã chốt. Task 3 (đổi trả/hoàn tiền/đánh giá) chưa bắt đầu; chờ người dùng xác nhận chuyển task.
+
+## 2026-12-11 — TV3 / TASK 3: đổi trả, hoàn tiền và đánh giá — Đạt
+
+- File sửa/tạo: `app/Http/Controllers/ReturnRequestController.php` (private evidence storage + endpoint có kiểm quyền), `app/Http/Controllers/ReviewController.php` (kiểm lại ownership/trạng thái dưới transaction và xử lý review trùng), `app/Http/Controllers/Admin/OrderController.php` (thông báo chính xác theo bước return), `routes/web.php`, `resources/views/storefront/returns/show.blade.php`, `resources/views/admin/orders/show.blade.php`, `tests/Feature/Orders/ReturnsAndReviewsTest.php`; hợp đồng được ghi tại `route-contract-member-1.md`, shared/frontend design và progress tracker.
+- Luồng MVC: khách gửi form ở `orders/show` → `ReturnRequestController@store` validate hình thức/lý do/file/items, khóa đơn và dòng hàng của đúng chủ đơn, kiểm số lượng còn lại đã trừ các yêu cầu đang hoạt động; trong transaction tạo `ReturnRequest` và `ReturnRequestItem`, không cập nhật stock. Danh sách/chi tiết chỉ query yêu cầu thuộc order/user. Ảnh mới vào private `local` disk; GET evidence yêu cầu `auth/active`, chỉ chủ đơn hoặc admin xem được, stream `private, no-store`; đường dẫn legacy được phục vụ qua endpoint có kiểm quyền. Admin chuyển `requested → approved → received → inspected → completed`; chỉ `inspected → completed` gọi `ReturnInventoryService`, ghi `return_restocked` idempotent và cập nhật stock trong transaction. Refund chỉ hiện là hoàn tiền khi status completed và có amount. Review khóa đơn/dòng hàng, yêu cầu đúng user + product + order item trong đơn delivered; duplicate review trả validation error.
+- Route/schema/service contract: thêm `GET /orders/{order}/returns/{returnRequest}/evidence` tên `orders.returns.evidence`; route trong nhóm `auth,active`, controller check ownership/admin. Không thêm schema/migration, không thêm status, không thêm unique constraint vào `return_requests.order_id`. Giữ field evidence JPEG/PNG/WebP tối đa 4 MB. Stock được ủy quyền cho service hiện có, không viết điều chỉnh stock trong controller.
+- Đã xác minh trong Docker: `ReturnsAndReviewsTest` **4 passed (53 assertions)**; full `php artisan test` **39 passed (515 assertions)**; Pint `--test` đạt cho các file PHP Task 3.
+- Bước tiếp theo: Task 3 đã chốt; Task 4 (admin đơn hàng/người dùng) chưa bắt đầu.

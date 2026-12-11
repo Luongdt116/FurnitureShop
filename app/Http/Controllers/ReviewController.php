@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Review;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,28 +33,46 @@ class ReviewController extends Controller
             abort(404);
         }
 
-        $orderItem = $ownedOrder->items()->whereKey($orderItem->getKey())->firstOrFail();
-        $alreadyReviewed = Review::withTrashed()
-            ->where('user_id', $user->id)
-            ->where('product_id', $orderItem->product_id)
-            ->exists();
-
-        if ($alreadyReviewed || Review::withTrashed()->where('order_item_id', $orderItem->id)->exists()) {
-            throw ValidationException::withMessages([
-                'rating' => 'Sản phẩm trong đơn hàng này đã được đánh giá.',
-            ]);
-        }
-
         $storedImage = $request->hasFile('image')
             ? $request->file('image')->store('reviews', 'public')
             : null;
 
         try {
-            DB::transaction(function () use ($user, $orderItem, $validated, $storedImage) {
+            DB::transaction(function () use ($user, $ownedOrder, $orderItem, $validated, $storedImage) {
+                $lockedOrder = $user->orders()
+                    ->whereKey($ownedOrder->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($lockedOrder->status !== 'delivered') {
+                    abort(404);
+                }
+
+                $lockedOrderItem = $lockedOrder->items()
+                    ->whereKey($orderItem->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $existingReview = Review::withTrashed()
+                    ->where(function ($query) use ($user, $lockedOrderItem) {
+                        $query->where(function ($query) use ($user, $lockedOrderItem) {
+                            $query->where('user_id', $user->id)
+                                ->where('product_id', $lockedOrderItem->product_id);
+                        })->orWhere('order_item_id', $lockedOrderItem->id);
+                    })
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existingReview) {
+                    throw ValidationException::withMessages([
+                        'rating' => 'Sản phẩm trong đơn hàng này đã được đánh giá.',
+                    ]);
+                }
+
                 Review::create([
                     'user_id' => $user->id,
-                    'product_id' => $orderItem->product_id,
-                    'order_item_id' => $orderItem->id,
+                    'product_id' => $lockedOrderItem->product_id,
+                    'order_item_id' => $lockedOrderItem->id,
                     'rating' => $validated['rating'],
                     'comment' => $validated['comment'] ?? null,
                     'image' => $storedImage,
@@ -63,6 +82,12 @@ class ReviewController extends Controller
         } catch (\Throwable $exception) {
             if ($storedImage) {
                 Storage::disk('public')->delete($storedImage);
+            }
+
+            if ($exception instanceof QueryException && (int) ($exception->errorInfo[1] ?? 0) === 1062) {
+                throw ValidationException::withMessages([
+                    'rating' => 'Sản phẩm trong đơn hàng này đã được đánh giá.',
+                ]);
             }
 
             throw $exception;

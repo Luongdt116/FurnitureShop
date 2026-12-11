@@ -225,6 +225,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/orders/{order}/returns', [ReturnRequestController::class, 'index'])->name('orders.returns.index');
     Route::post('/orders/{order}/returns', [ReturnRequestController::class, 'store'])->name('orders.returns.store');
     Route::get('/orders/{order}/returns/{returnRequest}', [ReturnRequestController::class, 'show'])->name('orders.returns.show');
+    Route::get('/orders/{order}/returns/{returnRequest}/evidence', [ReturnRequestController::class, 'evidence'])->name('orders.returns.evidence');
     Route::post('/orders/{order}/items/{orderItem}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
 });
 

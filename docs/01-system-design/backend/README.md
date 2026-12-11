@@ -59,6 +59,23 @@ HTTP → routes/web.php → middleware → FormRequest → Policy → Controller
 - Added `CustomerOrderAndLookupTest` for route binding/throttle, verified phone lookup and masking, generic failure/session clearing, customer order ownership, and cancellation validation/service behavior. PHP syntax and `git diff --check` pass; Docker runtime tests are pending because the local Docker API is unavailable to this session.
 - The TV2 `OrderStatus` enum is still missing. Task 2 remains pending until TV2 handoff and MySQL `furniture_test` runs pass.
 
+### 2026-12-11 update — use TV2 OrderStatus enum
+
+- `OrderStatus` is now present on the merged `main` branch (`398a87b`). `OrderStatusDisplay::labels()` delegates to the enum cases and labels; order filters and customer Views therefore use the shared status contract.
+
+### 2026-12-11 update — TV3 Task 2 verified
+
+- TV3 Task 2 is complete on `Duc_Luong`: customer list/detail/cancellation and guest lookup are integrated with the routes and shared `OrderStatus` enum. `OrderController` uses `Gate::authorize()` because this repository's base Controller does not include the `AuthorizesRequests` trait.
+- Verification in Docker: `CustomerOrderAndLookupTest` 5 passed (37 assertions); full suite 35 passed (462 assertions); Pint `--test` passed for the 3 Task 2 PHP files; `route:list --name=orders.lookup` shows GET and POST. No schema change.
+- TV3 Task 3 was completed and verified later on 2026-12-11; see the completion record below.
+
+### 2026-12-11 update — TV3 Task 3 verified
+
+- Returns use existing return_requests and return_request_items; multiple requests per order remain supported, and no schema or migration was added. Active requests reserve purchased quantity until rejected or cancelled.
+- New evidence is stored privately. The orders.returns.evidence route allows the owning customer or an active admin to stream the image, with compatibility for legacy evidence paths. Views no longer expose a direct public URL.
+- The admin flow advances requested → approved → received → inspected → completed. Stock remains unchanged before completion; the inspected → completed transition invokes ReturnInventoryService and records an idempotent movement. Completed refunds require refund_amount; pending requests are not shown as refunded.
+- Reviews require the same customer, delivered order, product and order item. Test evidence: ReturnsAndReviewsTest 4 passed (53 assertions), full suite 39 passed (515 assertions), Pint PASS.
+
 ## Mapping task → phase README
 
 Sau mỗi mục TASK hoàn tất, cập nhật đúng phase README dưới `docs/02-backend/` theo bảng. Nếu một task chạm hai boundary, cập nhật cả hai phase liên quan.
