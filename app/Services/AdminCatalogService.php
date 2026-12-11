@@ -300,7 +300,8 @@ class AdminCatalogService
     {
         $cleanNote = trim($note) !== '' ? mb_substr(trim($note), 0, 255) : 'Điều chỉnh tồn kho quản trị';
         $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
-        $delta = $targetStock - (int) $locked->stock;
+        $previousStock = (int) $locked->stock;
+        $delta = $targetStock - $previousStock;
 
         if ($delta === 0) {
             return;
