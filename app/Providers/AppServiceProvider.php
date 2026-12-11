@@ -114,8 +114,8 @@ class AppServiceProvider extends ServiceProvider
             $codeHash = $lookupCodeHash($request);
 
             return [
-                Limit::perMinute(10)->by('orders-lookup:ip:' . $request->ip()),
-                Limit::perMinute(3)->by('orders-lookup:ip-code:' . $request->ip() . ':' . $codeHash),
+                Limit::perMinute(10)->by('orders-lookup:ip:'.$request->ip()),
+                Limit::perMinute(3)->by('orders-lookup:ip-code:'.$request->ip().':'.$codeHash),
             ];
         });
         RateLimiter::for('newsletter', static fn (Request $request): Limit => Limit::perMinute(5)->by($emailAndIpKey($request)));
