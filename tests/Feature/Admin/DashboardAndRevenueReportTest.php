@@ -160,13 +160,16 @@ class DashboardAndRevenueReportTest extends TestCase
         $this->get(route('admin.reports.revenue.export'))->assertRedirect(route('login.show'));
 
         // Customer denied 403
+        $this->flushSession();
         $this->actingAs($customer)->get(route('admin.dashboard'))->assertForbidden();
         $this->actingAs($customer)->get(route('admin.reports.revenue.export'))->assertForbidden();
 
         // Locked admin blocked with 403 by EnsureActiveUser middleware
+        $this->flushSession();
         $this->actingAs($lockedAdmin)->get(route('admin.dashboard'))->assertForbidden();
 
         // Active admin allowed & dashboard caches KPI summary
+        $this->flushSession();
         $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk();
         $this->assertTrue(Cache::has(CacheKeys::adminDashboardSummary()));
 

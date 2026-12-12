@@ -68,8 +68,11 @@ class Tv1RbacMatrixTest extends TestCase
 
         foreach ($publicGetUrls as $url) {
             Auth::logout();
+            $this->flushSession();
             $this->get($url)->assertOk();
+            $this->flushSession();
             $this->actingAs($customer)->get($url)->assertOk();
+            $this->flushSession();
             $this->actingAs($activeAdmin)->get($url)->assertOk();
         }
 
@@ -90,10 +93,14 @@ class Tv1RbacMatrixTest extends TestCase
 
         foreach ($adminGetEndpoints as $endpoint) {
             Auth::logout();
+            $this->flushSession();
             $this->get($endpoint['url'])->assertRedirect(route('login.show'));
 
+            $this->flushSession();
             $this->actingAs($customer)->get($endpoint['url'])->assertForbidden();
+            $this->flushSession();
             $this->actingAs($lockedAdmin)->get($endpoint['url'])->assertForbidden();
+            $this->flushSession();
             $this->actingAs($activeAdmin)->get($endpoint['url'])->assertStatus($endpoint['admin_status']);
         }
 
@@ -175,19 +182,23 @@ class Tv1RbacMatrixTest extends TestCase
 
         foreach ($adminMutations as $mutation) {
             Auth::logout();
+            $this->flushSession();
             $this->jsonOrFormCall($mutation['method'], $mutation['url'], $mutation['payload'])
                 ->assertRedirect(route('login.show'));
 
+            $this->flushSession();
             $this->actingAs($customer);
             $this->jsonOrFormCall($mutation['method'], $mutation['url'], $mutation['payload'])
                 ->assertForbidden();
 
+            $this->flushSession();
             $this->actingAs($lockedAdmin);
             $this->jsonOrFormCall($mutation['method'], $mutation['url'], $mutation['payload'])
                 ->assertForbidden();
         }
 
         // Finally verify Active Admin succeeds on every mutation
+        $this->flushSession();
         $this->actingAs($activeAdmin);
         foreach ($adminMutations as $mutation) {
             $this->jsonOrFormCall($mutation['method'], $mutation['url'], $mutation['payload'])
