@@ -2,52 +2,53 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Account\UpdatePasswordRequest;
+use App\Http\Requests\Account\UpdateProfileRequest;
+use App\Http\Requests\Account\UserAddressRequest;
+use App\Models\UserAddress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AccountController extends Controller
 {
-    public function profile(): View
+    public function profile(Request $request): View
     {
-        return view('storefront.account', ['tab' => 'profile']);
+        $tab = $request->query('tab') === 'password' ? 'password' : 'profile';
+
+        return view('storefront.account', ['tab' => $tab]);
     }
 
-    public function updateProfile(Request $request): RedirectResponse
+    public function updateProfile(UpdateProfileRequest $request): RedirectResponse
     {
         $user = $request->user();
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone' => ['nullable', 'regex:/^(03|05|07|08|09)[0-9]{8}$/'],
-        ], [
-            'email.unique' => 'Email này đã được sử dụng.',
-            'phone.regex' => 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 03, 05, 07, 08 hoặc 09.',
-        ]);
+        $validated = $request->safe()->only(['name', 'email', 'phone']);
 
         $user->fill($validated)->save();
 
         return to_route('account.profile')->with('success', 'Thông tin hồ sơ đã được cập nhật.');
     }
 
-    public function updatePassword(Request $request): RedirectResponse
+    public function updatePassword(UpdatePasswordRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ], [
-            'current_password.current_password' => 'Mật khẩu hiện tại không chính xác.',
-            'password.confirmed' => 'Mật khẩu xác nhận không khớp.',
-            'password.min' => 'Mật khẩu mới phải có ít nhất 8 ký tự.',
-        ]);
+        $validated = $request->validated();
+        $user = $request->user();
 
-        $request->user()->forceFill(['password' => $validated['password']])->save();
+        Auth::logoutOtherDevices($validated['current_password']);
+        $user->forceFill([
+            'password' => $validated['password'],
+            'remember_token' => Str::random(60),
+        ])->save();
         $request->session()->regenerate();
+        Log::info('Customer changed account password.', ['user_id' => $user->id]);
 
-        return to_route('account.profile')->with('success', 'Mật khẩu đã được cập nhật.');
+        return to_route('account.profile', ['tab' => 'password'])->with('success', 'Mật khẩu đã được cập nhật.');
     }
 
     public function addresses(Request $request): View
@@ -60,15 +61,21 @@ class AccountController extends Controller
         return view('storefront.account', ['tab' => 'addresses', 'addresses' => $addresses]);
     }
 
-    public function storeAddress(Request $request): RedirectResponse
+    public function storeAddress(UserAddressRequest $request): RedirectResponse
     {
-        $validated = $this->validateAddress($request);
+        Gate::authorize('create', UserAddress::class);
+        $validated = $request->validated();
         $user = $request->user();
 
         DB::transaction(function () use ($user, $validated): void {
             $lockedUser = $user->newQuery()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $hasAddresses = $lockedUser->addresses()->exists();
-            $makeDefault = (bool) ($validated['is_default'] ?? false) || !$hasAddresses;
+            if ($lockedUser->addresses()->count() >= 10) {
+                throw ValidationException::withMessages([
+                    'address_limit' => 'Mỗi tài khoản chỉ được lưu tối đa 10 địa chỉ giao hàng.',
+                ]);
+            }
+            $makeDefault = (bool) ($validated['is_default'] ?? false) || ! $hasAddresses;
 
             if ($makeDefault) {
                 $lockedUser->addresses()->update(['is_default' => false]);
@@ -81,14 +88,15 @@ class AccountController extends Controller
         return to_route('account.addresses')->with('success', 'Địa chỉ giao hàng đã được thêm.');
     }
 
-    public function updateAddress(Request $request, int $address): RedirectResponse
+    public function updateAddress(UserAddressRequest $request, int $address): RedirectResponse
     {
-        $validated = $this->validateAddress($request, $address);
+        $validated = $request->validated();
         $user = $request->user();
 
         DB::transaction(function () use ($user, $address, $validated): void {
             $lockedUser = $user->newQuery()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $userAddress = $lockedUser->addresses()->whereKey($address)->lockForUpdate()->firstOrFail();
+            Gate::authorize('update', $userAddress);
             $makeDefault = (bool) ($validated['is_default'] ?? false);
 
             if ($makeDefault) {
@@ -114,6 +122,7 @@ class AccountController extends Controller
         DB::transaction(function () use ($user, $address): void {
             $lockedUser = $user->newQuery()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $userAddress = $lockedUser->addresses()->whereKey($address)->lockForUpdate()->firstOrFail();
+            Gate::authorize('update', $userAddress);
             $lockedUser->addresses()->update(['is_default' => false]);
             $userAddress->update(['is_default' => true]);
         }, 3);
@@ -128,6 +137,7 @@ class AccountController extends Controller
         DB::transaction(function () use ($user, $address): void {
             $lockedUser = $user->newQuery()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $userAddress = $lockedUser->addresses()->whereKey($address)->lockForUpdate()->firstOrFail();
+            Gate::authorize('delete', $userAddress);
             $wasDefault = $userAddress->is_default;
             $userAddress->delete();
 
@@ -137,23 +147,11 @@ class AccountController extends Controller
             }
         }, 3);
 
+        Log::info('Customer deleted a saved delivery address.', [
+            'user_id' => $user->id,
+            'address_id' => $address,
+        ]);
+
         return to_route('account.addresses')->with('success', 'Địa chỉ giao hàng đã được xóa.');
-    }
-
-    private function validateAddress(Request $request, ?int $addressId = null): array
-    {
-        $input = $addressId === null ? $request->all() : $request->input("addresses.{$addressId}", []);
-
-        return Validator::make($input, [
-            'recipient_name' => ['required', 'string', 'max:150'],
-            'phone' => ['required', 'regex:/^(03|05|07|08|09)[0-9]{8}$/'],
-            'province' => ['required', 'string', 'max:100'],
-            'district' => ['required', 'string', 'max:100'],
-            'ward' => ['required', 'string', 'max:100'],
-            'address_line' => ['required', 'string', 'max:500'],
-            'is_default' => ['sometimes', 'boolean'],
-        ], [
-            'phone.regex' => 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 03, 05, 07, 08 hoặc 09.',
-        ])->validate();
     }
 }

@@ -316,9 +316,8 @@
                                 <dd><time datetime="{{ $paymentExpiresAt->toIso8601String() }}">{{ $paymentExpiresAt->copy()->timezone($displayTimezone)->format('d/m/Y H:i') }}</time></dd>
                                 <small>{{ $canPay ? 'Đơn hàng đang trong thời hạn thanh toán.' : 'Thời hạn này lấy từ thông tin thanh toán của đơn hàng.' }}</small>
                                 @if ($showPaymentCountdown)
-                                    <div class="account-payment-deadline" data-payment-countdown data-order-id="{{ $order->id }}" data-expires-at="{{ $paymentExpiresAt->copy()->utc()->toIso8601String() }}" role="status" aria-live="polite">
+                                    <div class="account-payment-deadline" data-payment-countdown data-expires-at="{{ $paymentExpiresAt->copy()->utc()->toIso8601String() }}" role="status" aria-live="polite">
                                         <strong data-countdown-remaining>Đang tính thời gian còn lại…</strong>
-                                        <form action="{{ route('orders.expire', $order->id) }}" method="POST" data-expire-form hidden>@csrf</form>
                                     </div>
                                 @endif
                             </div>

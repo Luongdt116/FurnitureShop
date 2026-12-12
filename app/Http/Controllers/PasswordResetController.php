@@ -2,14 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Auth\ResetPasswordFormRequest;
+use App\Http\Requests\Auth\SendPasswordResetFormRequest;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\View\View;
 
 class PasswordResetController extends Controller
@@ -19,11 +21,9 @@ class PasswordResetController extends Controller
         return view('storefront.auth.forgot-password');
     }
 
-    public function sendResetLinkEmail(Request $request): RedirectResponse
+    public function sendResetLinkEmail(SendPasswordResetFormRequest $request): RedirectResponse
     {
-        $request->validate(['email' => ['required', 'email', 'max:255']]);
-
-        Password::sendResetLink($request->only('email'));
+        Password::sendResetLink($request->safe()->only('email'));
 
         // Keep the response the same for registered and unregistered addresses.
         return back()->with('status', 'Nếu email đã đăng ký, hướng dẫn đặt lại mật khẩu sẽ được gửi đến hộp thư của bạn.');
@@ -37,21 +37,17 @@ class PasswordResetController extends Controller
         ]);
     }
 
-    public function reset(Request $request): RedirectResponse
+    public function reset(ResetPasswordFormRequest $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'token' => ['required', 'string'],
-            'email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'string', PasswordRule::min(8), 'confirmed'],
-        ], [
-            'password.confirmed' => 'Mật khẩu xác nhận không khớp.',
-        ]);
+        $credentials = $request->validated();
 
         $status = Password::reset($credentials, function (User $user, string $password): void {
             $user->forceFill([
                 'password' => Hash::make($password),
                 'remember_token' => Str::random(60),
             ])->save();
+
+            Log::info('Customer reset account password.', ['user_id' => $user->id]);
 
             event(new PasswordReset($user));
         });

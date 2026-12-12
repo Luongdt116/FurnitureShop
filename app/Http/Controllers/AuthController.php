@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Auth\LoginFormRequest;
+use App\Http\Requests\Auth\RegisterFormRequest;
 use App\Models\User;
 use App\Services\CartService;
 use Illuminate\Http\RedirectResponse;
@@ -23,17 +25,11 @@ class AuthController extends Controller
         return view('storefront.auth.register');
     }
 
-    public function login(Request $request): RedirectResponse
+    public function login(LoginFormRequest $request): RedirectResponse
     {
         $guestSessionId = $request->session()->get('pending_guest_cart_session_id') ?? $request->session()->getId();
-        $credentials = $request->validate([
-            'email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'string'],
-            'remember' => ['sometimes', 'boolean'],
-            'redirect' => ['nullable', 'string', 'max:2048'],
-        ]);
+        $credentials = $request->safe()->only(['email', 'password']);
         $credentials['is_active'] = true;
-        unset($credentials['remember'], $credentials['redirect']);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             return back()->withErrors([
@@ -58,20 +54,19 @@ class AuthController extends Controller
             return redirect()->route('admin.dashboard')->with('success', 'Chào mừng Quản trị viên!');
         }
 
-        return redirect()->intended($this->safeRedirect($request->input('redirect')))
+        $intended = $request->session()->pull('url.intended');
+        $destination = $this->safeRedirect($request->validated('redirect'))
+            ?? $this->safeRedirect($intended)
+            ?? route('account.profile');
+
+        return redirect()->to($destination)
             ->with('success', 'Đăng nhập thành công!');
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(RegisterFormRequest $request): RedirectResponse
     {
         $guestSessionId = $request->session()->get('pending_guest_cart_session_id') ?? $request->session()->getId();
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['required', 'regex:/^(03|05|07|08|09)[0-9]{8}$/'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'redirect' => ['nullable', 'string', 'max:2048'],
-        ]);
+        $validated = $request->safe()->only(['name', 'email', 'phone', 'password']);
 
         $user = User::query()->create([
             'name' => $validated['name'],
@@ -96,7 +91,12 @@ class AuthController extends Controller
 
         $request->session()->forget('pending_guest_cart_session_id');
 
-        return redirect()->intended($this->safeRedirect($request->input('redirect')))
+        $intended = $request->session()->pull('url.intended');
+        $destination = $this->safeRedirect($request->validated('redirect'))
+            ?? $this->safeRedirect($intended)
+            ?? route('account.profile');
+
+        return redirect()->to($destination)
             ->with('success', 'Đăng ký tài khoản thành viên thành công!');
     }
 
@@ -109,10 +109,15 @@ class AuthController extends Controller
         return redirect()->route('home')->with('success', 'Đã đăng xuất tài khoản an toàn.');
     }
 
-    private function safeRedirect(mixed $redirect): string
+    private function safeRedirect(mixed $redirect): ?string
     {
-        return is_string($redirect) && str_starts_with($redirect, '/') && ! str_starts_with($redirect, '//')
-            ? $redirect
-            : route('account.profile');
+        if (! is_string($redirect) || ! str_starts_with($redirect, '/')
+            || str_starts_with($redirect, '//') || str_starts_with($redirect, '/\\')) {
+            return null;
+        }
+
+        $parts = parse_url($redirect);
+
+        return is_array($parts) && ! isset($parts['host']) && ! isset($parts['scheme']) ? $redirect : null;
     }
 }

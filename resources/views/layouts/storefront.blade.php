@@ -14,16 +14,7 @@
 
     {{-- Vite CSS & JS --}}
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @if (request()->routeIs('cart.*', 'checkout.*', 'account.*', 'orders.*', 'returns.*'))
-        @vite('resources/css/customer-commerce.css')
-    @endif
-    @if (request()->routeIs('cart.*', 'checkout.*', 'account.*', 'orders.*', 'returns.*'))
-        @vite('resources/css/customer-commerce.css')
-    @endif
-    @if (request()->routeIs('cart.*', 'checkout.*', 'account.*', 'orders.*', 'returns.*'))
-        @vite('resources/css/customer-commerce.css')
-    @endif
-    @if (request()->routeIs('cart.*', 'checkout.*', 'account.*', 'orders.*', 'returns.*'))
+    @if (request()->routeIs('cart.*', 'checkout.*', 'account.*', 'orders.*', 'returns.*', 'login.*', 'register.*', 'password.*'))
         @vite('resources/css/customer-commerce.css')
     @endif
 
