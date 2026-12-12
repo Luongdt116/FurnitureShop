@@ -47,9 +47,18 @@ class AdminCatalogAndCouponTest extends TestCase
             $this->get(route($routeName))->assertRedirect(route('login.show'));
         }
 
+        $this->flushSession();
         foreach ($routes as $routeName) {
             $this->actingAs($customer)->get(route($routeName))->assertForbidden();
+        }
+
+        $this->flushSession();
+        foreach ($routes as $routeName) {
             $this->actingAs($lockedAdmin)->get(route($routeName))->assertForbidden();
+        }
+
+        $this->flushSession();
+        foreach ($routes as $routeName) {
             $this->actingAs($admin)->get(route($routeName))->assertOk();
         }
     }
