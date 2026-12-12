@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
-use App\Models\ProductStockMovement;
 use App\Models\User;
 use App\Support\CacheKeys;
 use Illuminate\Http\UploadedFile;
@@ -15,7 +14,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use ReflectionMethod;
 use Throwable;
 
 class AdminCatalogService
@@ -297,36 +295,10 @@ class AdminCatalogService
         return $mode;
     }
 
-    /**
-     * Stock boundary adapter: delegates to TV2's `StockService::adjustByAdmin`
-     * when available; otherwise locks the product row with `lockForUpdate()`
-     * and records an `admin_adjustment` row in `product_stock_movements`.
-     */
+    /** Keep every product stock mutation behind the shared StockService. */
     private function adjustProductStockInTransaction(Product $product, int $targetStock, User $admin, string $note): void
     {
         $cleanNote = trim($note) !== '' ? mb_substr(trim($note), 0, 255) : 'Điều chỉnh tồn kho quản trị';
-
-        if (class_exists('App\\Services\\StockService')) {
-            $stockService = app('App\\Services\\StockService');
-            if (method_exists($stockService, 'adjustByAdmin')) {
-                $lockedCurrent = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
-                $delta = $targetStock - (int) $lockedCurrent->stock;
-                if ($delta === 0) {
-                    return;
-                }
-
-                $reflection = new ReflectionMethod($stockService, 'adjustByAdmin');
-                $firstParamType = $reflection->getParameters()[0]?->getType()?->getName() ?? '';
-                if ($firstParamType === Product::class) {
-                    $stockService->adjustByAdmin($lockedCurrent, $delta, $admin, $cleanNote);
-                } else {
-                    $stockService->adjustByAdmin((int) $lockedCurrent->id, $delta, $admin, $cleanNote);
-                }
-
-                return;
-            }
-        }
-
         $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
         $previousStock = (int) $locked->stock;
         $delta = $targetStock - $previousStock;
@@ -335,18 +307,7 @@ class AdminCatalogService
             return;
         }
 
-        $locked->stock = $targetStock;
-        $locked->save();
-
-        ProductStockMovement::create([
-            'product_id' => $locked->id,
-            'movement_type' => 'admin_adjustment',
-            'direction' => $delta > 0 ? 'in' : 'out',
-            'quantity' => abs($delta),
-            'actor_user_id' => $admin->id,
-            'note' => $cleanNote,
-            'created_at' => now(),
-        ]);
+        app(StockService::class)->adjustByAdmin($locked, $delta, $admin, $cleanNote);
 
         Log::info('Admin adjusted product stock.', [
             'admin_id' => $admin->id,

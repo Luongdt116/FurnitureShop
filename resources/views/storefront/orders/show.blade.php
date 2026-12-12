@@ -13,6 +13,11 @@
     $latestPayment = $order->latestPayment;
     $paymentExpiresAt = $order->payment_expires_at;
     $onlinePayment = in_array($order->payment_method, ['online_demo', 'vnpay', 'vietqr'], true);
+    $displayTimezone = config('app.display_timezone', 'Asia/Ho_Chi_Minh');
+    $showPaymentCountdown = $onlinePayment
+        && $order->payment_status === 'pending'
+        && $order->status !== 'cancelled'
+        && $paymentExpiresAt !== null;
     $paymentMethodLabels = [
         'cod' => 'Thanh toán khi nhận hàng',
         'online_demo' => 'Thanh toán trực tuyến',
@@ -36,7 +41,7 @@
                 <i class="fas fa-arrow-left"></i> Quay lại đơn hàng
             </a>
             <div class="d-flex align-items-center gap-2">
-                <span class="text-muted">{{ $order->created_at?->format('d/m/Y H:i') }}</span>
+                <span class="text-muted">Đặt lúc {{ $order->created_at?->copy()->timezone($displayTimezone)->format('d/m/Y H:i') }}</span>
                 <x-badge :variant="$statusVariant" id="orders-detail-status">{{ $statusLabels[$order->status] ?? $order->status }}</x-badge>
             </div>
         </div>
@@ -259,7 +264,7 @@
                                     <div class="tracking-history-content">
                                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                                             <strong>{{ $statusLabels[$history->to_status] ?? $history->to_status }}</strong>
-                                            <time datetime="{{ $history->created_at?->toIso8601String() }}">{{ $history->created_at?->format('d/m/Y H:i') }}</time>
+                                            <time datetime="{{ $history->created_at?->toIso8601String() }}">{{ $history->created_at?->copy()->timezone($displayTimezone)->format('d/m/Y H:i') }}</time>
                                         </div>
                                         <p class="mb-0 text-muted small">
                                             @if ($history->changedBy)
@@ -308,8 +313,14 @@
                         @if ($onlinePayment && $paymentExpiresAt)
                             <div class="order-payment-expiry" id="orders-payment-expiry">
                                 <dt>Thanh toán trước</dt>
-                                <dd>{{ $paymentExpiresAt->copy()->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') }}</dd>
+                                <dd><time datetime="{{ $paymentExpiresAt->toIso8601String() }}">{{ $paymentExpiresAt->copy()->timezone($displayTimezone)->format('d/m/Y H:i') }}</time></dd>
                                 <small>{{ $canPay ? 'Đơn hàng đang trong thời hạn thanh toán.' : 'Thời hạn này lấy từ thông tin thanh toán của đơn hàng.' }}</small>
+                                @if ($showPaymentCountdown)
+                                    <div class="account-payment-deadline" data-payment-countdown data-order-id="{{ $order->id }}" data-expires-at="{{ $paymentExpiresAt->copy()->utc()->toIso8601String() }}" role="status" aria-live="polite">
+                                        <strong data-countdown-remaining>Đang tính thời gian còn lại…</strong>
+                                        <form action="{{ route('orders.expire', $order->id) }}" method="POST" data-expire-form hidden>@csrf</form>
+                                    </div>
+                                @endif
                             </div>
                         @elseif ($onlinePayment && $order->payment_status === 'pending')
                             <div class="order-payment-pending" id="orders-payment-pending-note">

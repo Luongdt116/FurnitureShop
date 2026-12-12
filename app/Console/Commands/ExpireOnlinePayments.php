@@ -5,6 +5,8 @@ namespace App\Console\Commands;
 use App\Models\Order;
 use App\Services\CancellationService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class ExpireOnlinePayments extends Command
 {
@@ -16,7 +18,7 @@ class ExpireOnlinePayments extends Command
     {
         Order::query()
             ->whereIn('payment_method', ['online_demo', 'vnpay', 'vietqr'])
-            ->whereIn('payment_status', ['pending', 'failed'])
+            ->whereIn('payment_status', ['pending', 'failed', 'expired'])
             ->whereIn('status', ['preparing', 'awaiting_shipment'])
             ->whereNotNull('payment_expires_at')
             ->where('payment_expires_at', '<=', now())
@@ -24,7 +26,14 @@ class ExpireOnlinePayments extends Command
             ->select('id')
             ->chunkById(100, function ($orders) use ($cancellations): void {
                 foreach ($orders as $order) {
-                    $cancellations->expireOnlinePayment((int) $order->id);
+                    try {
+                        $cancellations->expireOnlinePayment((int) $order->id);
+                    } catch (Throwable $exception) {
+                        Log::error('Could not expire unpaid online order.', [
+                            'order_id' => (int) $order->id,
+                            'exception' => $exception::class,
+                        ]);
+                    }
                 }
             });
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 class Payment extends Model
 {
@@ -31,6 +32,7 @@ class Payment extends Model
 
             if (in_array($payment->method, $onlineMethods, true)
                 && $status === 'pending'
+                && Schema::hasColumn('payments', 'payment_expires_at')
                 && ! $payment->payment_expires_at) {
                 $payment->payment_expires_at = $payment->order_id
                     ? Order::query()->whereKey($payment->order_id)->value('payment_expires_at')
