@@ -4,6 +4,15 @@ Phạm vi: giỏ guest/user, áp dụng coupon, checkout idempotent, thanh toán
 
 ## Task implementation records
 
+## 2026-12-13 — TV2 / TASK 7: Kiểm thử Cart, Checkout, Payment và tồn kho — Đạt
+
+- File kiểm thử tạo mới: `tests/Feature/Cart/CartOwnershipAndMergeTest.php`, `tests/Feature/Checkout/CheckoutLifecycleTest.php`, `tests/Feature/Payment/PaymentLifecycleTest.php`, `tests/Unit/Enums/OrderStatusTest.php`, `tests/Unit/Support/MoneyTest.php`, `tests/Support/CreatesTv2Fixtures.php`.
+- Luồng kiểm thử: gửi request qua middleware/FormRequest/Policy/controller/service tới MySQL `furniture_test`; bao phủ guest cart merge/ownership, checkout snapshot/idempotency/coupon/rollback/tồn kho, callback HMAC và giao dịch trùng, timeout sau 30 phút, hủy/hoàn kho idempotent, quyền sở hữu đơn, dữ liệu GET checkout và trạng thái Enum; Unit tests kiểm tra chuyển trạng thái và phép tính tiền theo minor units.
+- Route/schema/service contract: không đổi contract trong phần test; không sửa `routes/web.php`. Contract route áp dụng/gỡ coupon còn chờ TV1 ghép `CartCouponController` theo `docs/features/team-integration/route-contracts/README.md`.
+- Bằng chứng: Task 7 mới có **30 tests / 175 assertions** đạt; toàn bộ `docker compose exec app php artisan test` đạt **60 tests (600 assertions)**; `docker compose exec app ./vendor/bin/pint --test tests` đạt.
+- Còn thiếu: không mô phỏng hai tiến trình checkout thực sự chạy đồng thời; bài kiểm tra tồn kho hiện kiểm chứng hai checkout tuần tự tại ngưỡng stock. Chưa chạy browser tests.
+- Bước tiếp theo: TV1 ghép route coupon theo contract; sau khi ghép, thêm/xác nhận request test đi qua đúng route apply/remove trước khi nghiệm thu tích hợp.
+
 ## 2026-12-13 — TV2 / TASK 6: Dữ liệu Checkout và Payment — Chờ kiểm thử
 
 - File đã sửa: `app/Enums/PaymentMethod.php`, `app/Http/Requests/Checkout/CheckoutFormRequest.php`, `app/Services/CartService.php`, `app/Http/Controllers/CheckoutController.php`, `app/Http/Controllers/OrderController.php`, `resources/views/storefront/checkout.blade.php`, `resources/views/storefront/orders/index.blade.php`, `resources/views/storefront/orders/show.blade.php`.
