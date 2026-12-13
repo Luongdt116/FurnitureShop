@@ -6,11 +6,13 @@ use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\UserAddress;
 use App\Policies\CategoryPolicy;
 use App\Policies\CouponPolicy;
 use App\Policies\OrderPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\RevenueReportPolicy;
+use App\Policies\UserAddressPolicy;
 use App\Services\StorefrontCatalogService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -80,6 +82,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Coupon::class, CouponPolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(UserAddress::class, UserAddressPolicy::class);
 
         $this->configureRateLimiting();
     }

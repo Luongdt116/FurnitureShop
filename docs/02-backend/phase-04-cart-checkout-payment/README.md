@@ -4,6 +4,25 @@ Phạm vi: giỏ guest/user, áp dụng coupon, checkout idempotent, thanh toán
 
 ## Task implementation records
 
+## 2026-12-13 — TV2 / TASK 7: Kiểm thử Cart, Checkout, Payment và tồn kho — Đạt
+
+- File kiểm thử tạo mới: `tests/Feature/Cart/CartOwnershipAndMergeTest.php`, `tests/Feature/Checkout/CheckoutLifecycleTest.php`, `tests/Feature/Payment/PaymentLifecycleTest.php`, `tests/Unit/Enums/OrderStatusTest.php`, `tests/Unit/Support/MoneyTest.php`, `tests/Support/CreatesTv2Fixtures.php`.
+- Luồng kiểm thử: gửi request qua middleware/FormRequest/Policy/controller/service tới MySQL `furniture_test`; bao phủ guest cart merge/ownership, checkout snapshot/idempotency/coupon/rollback/tồn kho, callback HMAC và giao dịch trùng, timeout sau 30 phút, hủy/hoàn kho idempotent, quyền sở hữu đơn, dữ liệu GET checkout và trạng thái Enum; Unit tests kiểm tra chuyển trạng thái và phép tính tiền theo minor units.
+- Route/schema/service contract: không đổi contract trong phần test; không sửa `routes/web.php`. Contract route áp dụng/gỡ coupon còn chờ TV1 ghép `CartCouponController` theo `docs/features/team-integration/route-contracts/README.md`.
+- Bằng chứng: Task 7 mới có **30 tests / 175 assertions** đạt; toàn bộ `docker compose exec app php artisan test` đạt **60 tests (600 assertions)**; `docker compose exec app ./vendor/bin/pint --test tests` đạt.
+- Còn thiếu: không mô phỏng hai tiến trình checkout thực sự chạy đồng thời; bài kiểm tra tồn kho hiện kiểm chứng hai checkout tuần tự tại ngưỡng stock. Chưa chạy browser tests.
+- Bước tiếp theo: TV1 ghép route coupon theo contract; sau khi ghép, thêm/xác nhận request test đi qua đúng route apply/remove trước khi nghiệm thu tích hợp.
+
+## 2026-12-13 — TV2 / TASK 6: Dữ liệu Checkout và Payment — Chờ kiểm thử
+
+- File đã sửa: `app/Enums/PaymentMethod.php`, `app/Http/Requests/Checkout/CheckoutFormRequest.php`, `app/Services/CartService.php`, `app/Http/Controllers/CheckoutController.php`, `app/Http/Controllers/OrderController.php`, `resources/views/storefront/checkout.blade.php`, `resources/views/storefront/orders/index.blade.php`, `resources/views/storefront/orders/show.blade.php`.
+- Luồng MVC: GET `/checkout` → middleware auth/active hiện có → `CheckoutController@index` → `CartService::checkoutSummary()` đọc giỏ/sản phẩm từ DB và tính tiền bằng minor units → controller nạp `user_addresses` cùng `PaymentMethod` enum → Blade render dữ liệu. GET `/orders/{order}` → `OrderController@show` nạp đơn/payment từ DB, ánh xạ `PaymentMethod`/`PaymentStatus` enum và truyền hạn UTC cùng thời gian hiển thị theo `config('app.display_timezone')` (`Asia/Ho_Chi_Minh`).
+- Tóm tắt checkout lấy tên, ảnh, số lượng và giá hiện hành từ các dòng giỏ/sản phẩm DB; địa chỉ mặc định đã lưu chỉ điền sẵn vào các trường hiện có. POST contract vẫn là `recipient_name`, `phone`, `province`, `district`, `ward`, `address_line`, `note`, `payment_method`, `idempotency_key`; không yêu cầu `address_id`.
+- Payment status và expiry render từ `orders`/`payments`; countdown JS chỉ tính thời gian và cập nhật nội dung hiển thị, không POST, không gọi API, không đổi status/hủy đơn.
+- Không đổi URL, route, schema, migration hoặc payload — **không đổi contract**. Không sửa `routes/web.php`.
+- Đã xác minh: Pint trên các PHP file đổi, `php -l` cho Enum/Controller/FormRequest/Service, `php artisan view:cache`, `git diff --check` đều đạt. Chưa chạy test suite hoặc kiểm tra bằng browser/MySQL.
+- Bước tiếp theo: TV2 TASK 7 bổ sung/chạy test checkout, payment display/status; sau khi Docker/MySQL test sẵn sàng xác minh saved-address prefill và trạng thái expired/pending thực tế.
+
 ## 2026-12-11 — TV2 / Thanh toán online, timeout, hủy và tồn kho — Chờ kiểm chứng DB
 
 - File tạo/sửa: `app/Services/CancellationService.php`, `app/Services/StockService.php`, `app/Services/ReturnInventoryService.php`, `app/Services/AdminCatalogService.php`, `app/Http/Controllers/PaymentCallbackController.php`, `app/Console/Commands/ExpireOnlinePayments.php`, `app/Services/OrderPlacementService.php`; migration mới `database/migrations/2026_12_11_000001_add_unique_payment_transaction_code.php`.

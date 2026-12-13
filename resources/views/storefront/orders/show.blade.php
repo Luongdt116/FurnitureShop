@@ -11,27 +11,7 @@
         default => 'gold',
     };
     $latestPayment = $order->latestPayment;
-    $paymentExpiresAt = $order->payment_expires_at;
-    $onlinePayment = in_array($order->payment_method, ['online_demo', 'vnpay', 'vietqr'], true);
     $displayTimezone = config('app.display_timezone', 'Asia/Ho_Chi_Minh');
-    $showPaymentCountdown = $onlinePayment
-        && $order->payment_status === 'pending'
-        && $order->status !== 'cancelled'
-        && $paymentExpiresAt !== null;
-    $paymentMethodLabels = [
-        'cod' => 'Thanh toán khi nhận hàng',
-        'online_demo' => 'Thanh toán trực tuyến',
-        'vnpay' => 'VNPay',
-        'vietqr' => 'VietQR',
-    ];
-    $paymentStatus = $latestPayment?->status ?? $order->payment_status;
-    $paymentStatusLabels = [
-        'pending' => 'Đang chờ thanh toán',
-        'paid' => 'Đã thanh toán',
-        'failed' => 'Thanh toán thất bại',
-        'refunded' => 'Đã hoàn tiền',
-        'cancelled' => 'Đã hủy',
-    ];
 @endphp
 
 <section class="orders-page order-detail-page section-padding" id="orders-detail-page">
@@ -135,11 +115,11 @@
                                 <div class="order-detail-item-info">
                                     <h3>{{ $item->product_name }}</h3>
                                     @if ($item->sku)<span class="text-muted small">Mã SP: {{ $item->sku }}</span>@endif
-                                    <span class="text-muted small">Đơn giá: {{ number_format((float) $item->unit_price, 0, ',', '.') }}₫</span>
+                                    <span class="text-muted small">Đơn giá: {{ $item->unit_price_display }}₫</span>
                                 </div>
                                 <div class="order-detail-item-total">
                                     <span>Số lượng: {{ $item->quantity }}</span>
-                                    <strong>{{ number_format((float) $item->line_total, 0, ',', '.') }}₫</strong>
+                                    <strong>{{ $item->line_total_display }}₫</strong>
                                 </div>
                             </article>
                         @endforeach
@@ -305,24 +285,23 @@
                         <div><span class="section-eyebrow">Thanh toán</span><h2>Thông tin thanh toán</h2></div>
                     </div>
                     <dl class="order-payment-details">
-                        <div><dt>Phương thức</dt><dd>{{ $paymentMethodLabels[$order->payment_method] ?? $order->payment_method }}</dd></div>
-                        <div><dt>Trạng thái</dt><dd>{{ $paymentStatusLabels[$paymentStatus] ?? $paymentStatus }}</dd></div>
+                        <div><dt>Phương thức</dt><dd>{{ $paymentMethodLabel }}</dd></div>
+                        <div><dt>Trạng thái</dt><dd>{{ $paymentStatusLabel }}</dd></div>
                         @if ($latestPayment?->transaction_code)
                             <div><dt>Mã giao dịch</dt><dd>{{ $latestPayment->transaction_code }}</dd></div>
                         @endif
-                        @if ($onlinePayment && $paymentExpiresAt)
+                        @if ($onlinePayment && $paymentExpiresAtDisplay)
                             <div class="order-payment-expiry" id="orders-payment-expiry">
                                 <dt>Thanh toán trước</dt>
-                                <dd><time datetime="{{ $paymentExpiresAt->toIso8601String() }}">{{ $paymentExpiresAt->copy()->timezone($displayTimezone)->format('d/m/Y H:i') }}</time></dd>
+                                <dd><time datetime="{{ $paymentExpiresAtDisplay->toIso8601String() }}">{{ $paymentExpiresAtDisplay->format('d/m/Y H:i') }}</time></dd>
                                 <small>{{ $canPay ? 'Đơn hàng đang trong thời hạn thanh toán.' : 'Thời hạn này lấy từ thông tin thanh toán của đơn hàng.' }}</small>
                                 @if ($showPaymentCountdown)
-                                    <div class="account-payment-deadline" data-payment-countdown data-order-id="{{ $order->id }}" data-expires-at="{{ $paymentExpiresAt->copy()->utc()->toIso8601String() }}" role="status" aria-live="polite">
+                                    <div class="account-payment-deadline" data-payment-countdown data-expires-at="{{ $paymentExpiresAtUtc }}" role="status" aria-live="polite">
                                         <strong data-countdown-remaining>Đang tính thời gian còn lại…</strong>
-                                        <form action="{{ route('orders.expire', $order->id) }}" method="POST" data-expire-form hidden>@csrf</form>
                                     </div>
                                 @endif
                             </div>
-                        @elseif ($onlinePayment && $order->payment_status === 'pending')
+                        @elseif ($onlinePayment && $paymentStatusValue === 'pending')
                             <div class="order-payment-pending" id="orders-payment-pending-note">
                                 <dt>Trạng thái thanh toán</dt>
                                 <dd>Đang chờ thanh toán</dd>
@@ -334,12 +313,12 @@
                 <section class="order-detail-panel" id="orders-total-panel">
                     <div class="order-panel-heading"><div><span class="section-eyebrow">Tổng quan</span><h2>Tổng thanh toán</h2></div></div>
                     <dl class="order-total-lines">
-                        <div><dt>Tạm tính</dt><dd>{{ number_format((float) $order->subtotal, 0, ',', '.') }}₫</dd></div>
-                        <div><dt>Phí vận chuyển</dt><dd>{{ number_format((float) $order->shipping_fee, 0, ',', '.') }}₫</dd></div>
-                        @if ((float) $order->discount_amount > 0)
-                            <div><dt>Ưu đãi</dt><dd>-{{ number_format((float) $order->discount_amount, 0, ',', '.') }}₫</dd></div>
+                        <div><dt>Tạm tính</dt><dd>{{ $order->subtotal_display }}₫</dd></div>
+                        <div><dt>Phí vận chuyển</dt><dd>{{ $order->shipping_fee_display }}₫</dd></div>
+                        @if ($order->discount_amount_display !== '0')
+                            <div><dt>Ưu đãi</dt><dd>-{{ $order->discount_amount_display }}₫</dd></div>
                         @endif
-                        <div class="order-grand-total"><dt>Tổng cộng</dt><dd>{{ number_format((float) $order->total, 0, ',', '.') }}₫</dd></div>
+                        <div class="order-grand-total"><dt>Tổng cộng</dt><dd>{{ $order->total_display }}₫</dd></div>
                     </dl>
                 </section>
 

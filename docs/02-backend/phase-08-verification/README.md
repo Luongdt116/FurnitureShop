@@ -6,6 +6,15 @@ Tổng hợp xác minh từ các phase backend: Feature tests trên DB test, Pin
 
 Giữ nguyên scope/contract ở phần trên. Khi một task được mapping vào phase này và đạt, thêm dated record theo `../PHASE_UPDATE_TEMPLATE.md`; ghi đúng file tạo/sửa, MVC flow thực tế, contract, bằng chứng và bước tiếp theo.
 
+## 2026-12-13 — TV2 / TASK 7: Unit/API/Feature tests và RBAC — Đạt kiểm thử module, chờ ghép route coupon
+
+- File tạo mới: `tests/Feature/Account/AccountAndRbacTest.php`, `tests/Feature/Cart/CartOwnershipAndMergeTest.php`, `tests/Feature/Checkout/CheckoutLifecycleTest.php`, `tests/Feature/Payment/PaymentLifecycleTest.php`, `tests/Unit/Enums/OrderStatusTest.php`, `tests/Unit/Support/MoneyTest.php`, `tests/Support/CreatesTv2Fixtures.php`.
+- Phạm vi MVC/API đã kiểm tra trên các endpoint hiện được khai báo: guest/user merge giỏ, ownership/IDOR, checkout và idempotency, tích hợp coupon khi đặt đơn, IPN chữ ký/amount/mã giao dịch, timeout, hủy/hoàn kho, account/address và RBAC allow/deny. Unit tests kiểm tra OrderStatus và phép tính/định dạng tiền không dùng float.
+- Không đổi route/schema/service contract; không sửa migration cũ, không chạy `migrate:fresh`, không sửa `routes/web.php`. Chỉ chạy migration còn pending `2026_12_11_000001_add_unique_payment_transaction_code` trên `furniture_test`.
+- Bằng chứng: Task 7 mới **30 tests (175 assertions)** đạt trên MySQL 8.0 `furniture_test`; full suite `docker compose exec app php artisan test` **60 tests (600 assertions)**; `docker compose exec app ./vendor/bin/pint --test tests` PASS; PHP lint và `git diff --check` PASS.
+- Giới hạn: không có browser test và không có test đa tiến trình đồng thời. Route coupon apply/remove hiện vẫn chờ TV1 ghép theo contract, nên chưa xác nhận HTTP contract của hai endpoint đó qua route tích hợp.
+- Bước tiếp theo: chạy lại Feature/API tests cho coupon sau khi TV1 ghép route và chạy CI trên PR.
+
 ## 2026-12-10 — TV1 / TASK 7 & TASK 8: Unit/API/Feature tests, Ma trận RBAC, CI/CD và Google Cloud deploy readiness — Đạt
 
 - File tạo mới:

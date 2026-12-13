@@ -12,7 +12,6 @@ class UserAddress extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'user_id',
         'recipient_name',
         'phone',
         'province',

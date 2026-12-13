@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class CancellationService
@@ -85,7 +86,7 @@ class CancellationService
             $reason = $this->validatedReason($reason);
         }
 
-        return DB::transaction(function () use ($orderId, $actorType, $actor, $reason): bool {
+        $cancelled = DB::transaction(function () use ($orderId, $actorType, $actor, $reason): bool {
             $order = Order::query()->whereKey($orderId)->lockForUpdate()->firstOrFail();
             if ($actorType === 'customer' && $order->user_id !== $actor?->id) {
                 abort(404);
@@ -99,6 +100,16 @@ class CancellationService
 
             return $this->cancelLocked($order, $payments, $actorType, $actor, $reason, now());
         }, 3);
+
+        if ($cancelled) {
+            Log::info('Order cancelled.', [
+                'order_id' => $orderId,
+                'actor_type' => $actorType,
+                'actor_user_id' => $actor?->id,
+            ]);
+        }
+
+        return $cancelled;
     }
 
     private function cancelLocked(
