@@ -1,6 +1,6 @@
 # Tiến độ thành viên 3
 
-Cập nhật: 26/11/2026
+Cập nhật: 13/12/2026
 
 ## Trạng thái
 
@@ -10,7 +10,8 @@ Cập nhật: 26/11/2026
 | 2. Đơn hàng khách | Đã triển khai | Danh sách/chi tiết đơn, snapshot sản phẩm và giá, địa chỉ, payment, lịch sử, tracking, hủy có lý do và thời hạn thanh toán. Timeout xử lý bằng scheduler và `CancellationService`. |
 | 3. Đổi trả, hoàn tiền, đánh giá | Đã triển khai | Có thể tạo nhiều yêu cầu trên một đơn; kiểm tra quyền sở hữu và số lượng; hỗ trợ lý do, ảnh bằng chứng, trạng thái/phản hồi admin; đánh giá gắn với đơn đã giao. `refund_amount` được yêu cầu khi hoàn tất loại refund. |
 | 4. Admin đơn hàng và người dùng | Đã triển khai | Có lọc/tìm kiếm/phân trang, chi tiết đơn, payment, trạng thái, tracking, lịch sử; quản lý role/trạng thái người dùng với middleware admin. |
-| 5. Chatbot (trạng thái trước delta 09/12) | Đã triển khai cơ bản | Widget Web Component/Shadow DOM, webhook, rule-based lookup và lưu cards đã có. Chưa có form nhu cầu và Gemini API; đây là follow-up mới theo `PROMPT_BE_FURNITURESHOP_V3.docx`. |
+| 5. Chatbot + Gemini | Đạt theo xác nhận người dùng | Widget Shadow DOM, form tiêu chí, webhook Gemini server-side/fallback DB, thẻ sản phẩm và lưu history/card đã được triển khai; đã sửa nối ngữ cảnh câu trả lời ngân sách/chất liệu. PHPUnit tự động chuyển sang mục 6; provider key thật không cần cho CI. Chi tiết tại `docs/02-backend/phase-07-chatbot/README.md`. |
+| 6. Unit/API/Feature tests + RBAC | Đang chuẩn bị | Đã rà suite hiện có và ghi ma trận/gap ở `docs/02-backend/phase-08-verification/README.md`. Chưa chạy test do PHP host 8.2.12 và Docker Desktop engine hiện không kết nối; cần Docker PHP 8.3 + MySQL `furniture_test`. |
 
 ## Tồn kho đổi trả
 

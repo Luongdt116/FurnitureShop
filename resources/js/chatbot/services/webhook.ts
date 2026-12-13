@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatProduct } from './storage';
+import type { ChatPreferences, ChatProduct } from './storage';
 
 export interface WebhookRequest {
   message: string;
@@ -7,7 +7,7 @@ export interface WebhookRequest {
   context: {
     url: string;
   };
-  history?: ChatMessage[];
+  preferences?: ChatPreferences;
 }
 
 export interface WebhookResponse {
@@ -55,9 +55,30 @@ export class WebhookService {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      const data = await response.json();
+      const data: unknown = await response.json();
       this.controller = null;
-      return data;
+      if (!data || typeof data !== 'object' || typeof (data as Record<string, unknown>).response !== 'string') {
+        throw new Error('Invalid chat response.');
+      }
+
+      const payload = data as Record<string, unknown>;
+      const products = Array.isArray(payload.products) ? payload.products.filter((product): product is ChatProduct => {
+        if (!product || typeof product !== 'object') return false;
+        const card = product as Record<string, unknown>;
+        return Number.isInteger(card.id)
+          && typeof card.name === 'string'
+          && typeof card.url === 'string'
+          && typeof card.price === 'number';
+      }).slice(0, 5) : undefined;
+      const suggestedQuestions = Array.isArray(payload.suggestedQuestions)
+        ? payload.suggestedQuestions.filter((question): question is string => typeof question === 'string').slice(0, 4)
+        : undefined;
+
+      return {
+        response: (payload.response as string).slice(0, 1200),
+        ...(products ? { products } : {}),
+        ...(suggestedQuestions ? { suggestedQuestions } : {}),
+      };
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         throw new Error('Request cancelled');

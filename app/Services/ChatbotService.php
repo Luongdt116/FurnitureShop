@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 
 class ChatbotService
 {
+    public function __construct(private readonly GeminiClient $gemini) {}
+
     private const CATEGORIES = [
         'sofa' => ['sofa', 'ghe sofa'],
         'giuong' => ['giuong', 'giuong ngu'],
@@ -34,19 +36,31 @@ class ChatbotService
         'hoan tien', 'giao hang', 'van chuyen', 'lap dat', 'thanh toan', 'bao hanh', 'ton kho', 'con hang',
         'chat lieu', 'kich thuoc', 'mau sac', 'phong khach', 'phong ngu', 'phong bep', 'phong an',
         'ngan sach', 'phong cach', 'chinh sach', 'gia', 'sofa', 'giuong', 'ban an', 'tu ao', 'den ban', 'ghe an',
+        'go soi', 'go oc cho', 'go tu nhien', 'da that', 'da cong nghiep', 'vai', 'ni', 'kim loai', 'thep', 'may tre',
+        'ban cafe', 'ban tra', 'ghe sofa', 'ghe don', 'tu giay', 'den trang tri', 'mau trang', 'mau den', 'mau nau',
         'tra cuu don', 'theo doi don',
         'aura living', 'furnitureshop',
     ];
 
     /** @return array{response:string, products?:array, suggestedQuestions?:array} */
-    public function respond(string $message, ?Collection $previousUserMessages = null): array
+    public function respond(string $message, ?Collection $previousUserMessages = null, array $preferences = []): array
     {
         $previousUserMessages ??= collect();
         $normalized = $this->normalize($message);
-        $context = $this->normalize(implode(' ', $previousUserMessages->take(-5)->all()) . ' ' . $message);
+        $preferenceContext = implode(' ', array_filter([
+            $preferences['room_type'] ?? null,
+            $preferences['product_type'] ?? null,
+            $preferences['material'] ?? null,
+            $preferences['color'] ?? null,
+            $preferences['style'] ?? null,
+            $preferences['dimensions'] ?? null,
+            $preferences['notes'] ?? null,
+        ]));
+        $context = $this->normalize(implode(' ', $previousUserMessages->take(-5)->all()) . ' ' . $message . ' ' . $preferenceContext);
 
         if ($this->isExplicitlyOffTopic($normalized)
-            || (! $this->isInStoreScope($normalized) && ! $this->isInStoreScope($context))) {
+            || (! $this->isInStoreScope($normalized)
+                && ! ($this->isStoreFollowUp($normalized) && $this->isInStoreScope($context)))) {
             return [
                 'response' => 'Mình chỉ hỗ trợ tư vấn sản phẩm và dịch vụ của AURA LIVING. Bạn muốn hỏi về sản phẩm, giá, chất liệu, giao hàng, thanh toán hay đổi trả?',
                 'suggestedQuestions' => ['Gợi ý sofa cho phòng khách', 'Chính sách giao hàng thế nào?', 'Sản phẩm có bảo hành bao lâu?'],
@@ -69,7 +83,7 @@ class ChatbotService
 
         if ($this->hasAny($normalized, ['thanh toan', 'tra tien', 'phuong thuc thanh toan'])) {
             return [
-                'response' => 'Hệ thống hiện khai báo các phương thức COD, VNPay, VietQR và online_demo (phương thức thử nghiệm). Tùy chọn thực tế sẽ được hiển thị tại bước thanh toán.',
+                'response' => 'Các phương thức thanh toán đang được bật sẽ hiển thị tại bước thanh toán. Mình chưa xác nhận được danh sách phương thức áp dụng cho đơn của bạn trong khung chat này.',
                 'suggestedQuestions' => ['Tôi muốn tìm sản phẩm', 'Làm sao kiểm tra đơn hàng?'],
             ];
         }
@@ -81,7 +95,7 @@ class ChatbotService
             ];
         }
 
-        if ($this->hasAny($normalized, ['tra cuu don', 'theo doi don', 'don hang cua toi'])) {
+        if ($this->hasAny($normalized, ['tra cuu don', 'theo doi don', 'don hang', 'ma don'])) {
             return [
                 'response' => 'Bạn có thể đăng nhập rồi mở mục Đơn hàng để xem thanh toán, trạng thái và tracking. Mình không truy cập thông tin đơn cá nhân trong khung chat này.',
                 'suggestedQuestions' => ['Tôi muốn hủy đơn hàng', 'Chính sách đổi trả thế nào?'],
@@ -109,9 +123,20 @@ class ChatbotService
             ];
         }
 
-        $query = $context;
+        $productTypeHints = [
+            'sofa' => 'sofa',
+            'giuong' => 'giuong',
+            'ban an' => 'ban an',
+            'tu' => 'tu ao',
+            'den' => 'den ban',
+            'ghe' => 'ghe an',
+        ];
+        $selectedProductType = isset($preferences['product_type'])
+            ? $this->normalize($preferences['product_type'])
+            : '';
+        $query = $context . ' ' . ($productTypeHints[$selectedProductType] ?? '');
         if ($this->isRecommendationRequest($context)) {
-            $missingDetail = $this->nextMissingRecommendationDetail($context);
+            $missingDetail = $this->nextMissingRecommendationDetail($context, $preferences);
             if ($missingDetail !== null) {
                 return [
                     'response' => $missingDetail,
@@ -120,7 +145,48 @@ class ChatbotService
             }
         }
 
-        $products = $this->findProducts($query);
+        $products = $this->findProducts(
+            $query,
+            isset($preferences['budget_min']) ? (int) $preferences['budget_min'] : null,
+            isset($preferences['budget_max']) ? (int) $preferences['budget_max'] : null,
+        );
+        $candidateMode = $products->isNotEmpty() ? 'matching' : 'alternative';
+        $candidateProducts = $products->isNotEmpty() ? $products : $this->findAlternatives($query);
+        $providerAnswer = $this->gemini->respond(
+            $message,
+            $candidateProducts->map(fn (Product $product): array => [
+                'id' => (int) $product->id,
+                'name' => $product->name,
+                'description' => Str::limit(strip_tags((string) $product->description), 240),
+                'price' => (float) $product->final_price,
+                'compare_at_price' => $product->discount_percent > 0 ? (float) $product->price : null,
+                'material' => $product->material,
+                'dimensions' => $product->dimensions,
+                'color' => $product->color,
+                'stock' => (int) $product->stock,
+                'warranty' => $product->warranty_period,
+                'category' => $product->category?->name,
+                'candidate_mode' => $candidateMode,
+            ])->all(),
+            $preferences,
+        );
+
+        if ($providerAnswer !== null) {
+            $candidateIds = $candidateProducts->modelKeys();
+            $selectedProducts = $candidateProducts
+                ->whereIn('id', array_intersect($providerAnswer['product_ids'], $candidateIds))
+                ->take(5)
+                ->values();
+
+            return [
+                'response' => $candidateMode === 'alternative' && $selectedProducts->isNotEmpty()
+                    ? 'Mình chưa tìm thấy sản phẩm khớp đầy đủ các tiêu chí. Đây là lựa chọn thay thế đang còn hàng để bạn tham khảo. ' . $providerAnswer['response']
+                    : $providerAnswer['response'],
+                'products' => $this->productCards($selectedProducts),
+                'suggestedQuestions' => $providerAnswer['suggested_questions'],
+            ];
+        }
+
         if ($products->isEmpty()) {
             $alternatives = $this->findAlternatives($query);
 
@@ -145,6 +211,23 @@ class ChatbotService
         return $this->hasAny($message, self::SCOPE_TERMS);
     }
 
+    private function isStoreFollowUp(string $message): bool
+    {
+        if ($this->maximumBudget($message) !== null || $this->minimumBudget($message) !== null
+            || $this->materialFor($message) !== null || $this->colorFor($message) !== null
+            || $this->categoryFor($message) !== null) {
+            return true;
+        }
+
+        return $this->hasAny($message, [
+            'co mau khac', 'mau khac', 'kieu khac', 'gia bao nhieu', 'con hang khong',
+            'kich thuoc bao nhieu', 'kich thuoc the nao', 'bao hanh the nao', 'co bao hanh khong',
+            'san pham nay', 'mau nay', 'chat lieu nay', 'con loai nao', 'co gi khac', 'so sanh',
+            'phong khach', 'phong ngu', 'phong an', 'phong bep', 'kich thuoc', 'm2', 'met vuong',
+            'hien dai', 'toi gian', 'bac au', 'japandi',
+        ]);
+    }
+
     private function isExplicitlyOffTopic(string $message): bool
     {
         return $this->hasAny($message, [
@@ -155,27 +238,29 @@ class ChatbotService
 
     private function isRecommendationRequest(string $message): bool
     {
-        return $this->hasAny($message, ['goi y', 'tu van', 'tim giup', 'chon giup', 'nen mua', 'phu hop voi']);
+        return $this->hasAny($message, ['goi y', 'tu van', 'tim', 'chon giup', 'nen mua', 'phu hop voi']);
     }
 
-    private function nextMissingRecommendationDetail(string $message): ?string
+    private function nextMissingRecommendationDetail(string $message, array $preferences = []): ?string
     {
-        if ($this->maximumBudget($message) === null) {
+        if ($this->maximumBudget($message) === null && empty($preferences['budget_max'])) {
             return 'Bạn dự kiến ngân sách khoảng bao nhiêu để mình lọc đúng tầm giá?';
         }
 
-        if (! $this->hasAny($message, ['phong khach', 'phong ngu', 'phong an', 'phong bep', 'm2', 'met vuong', 'kich thuoc'])) {
+        if (empty($preferences['room_type']) && empty($preferences['dimensions'])
+            && ! $this->hasAny($message, ['phong khach', 'phong ngu', 'phong an', 'phong bep', 'm2', 'met vuong', 'kich thuoc'])) {
             return 'Bạn định đặt sản phẩm ở phòng nào, và không gian khoảng bao nhiêu m²?';
         }
 
-        if (! $this->hasAny($message, ['go soi', 'go oc cho', 'go tu nhien', 'da', 'vai', 'kim loai', 'may tre', 'japandi', 'scandinavian', 'bac au', 'hien dai', 'toi gian'])) {
+        if (empty($preferences['material']) && empty($preferences['style'])
+            && ! $this->hasAny($message, ['go soi', 'go oc cho', 'go tu nhien', 'da', 'vai', 'kim loai', 'may tre', 'japandi', 'scandinavian', 'bac au', 'hien dai', 'toi gian'])) {
             return 'Bạn thích chất liệu hoặc phong cách nào để mình chọn sát hơn?';
         }
 
         return null;
     }
 
-    private function findProducts(string $queryText): Collection
+    private function findProducts(string $queryText, ?int $minimumBudget = null, ?int $maximumBudget = null): Collection
     {
         $query = Product::query()
             ->active()
@@ -194,7 +279,13 @@ class ChatbotService
             });
         }
 
-        $budget = $this->maximumBudget($queryText);
+        $minimumBudget ??= $this->minimumBudget($queryText);
+        $maximumBudget ??= $this->maximumBudget($queryText);
+        if ($minimumBudget !== null) {
+            $query->whereRaw('CASE WHEN discount_percent > 0 THEN ROUND(price * (1 - discount_percent / 100), -3) ELSE price END >= ?', [$minimumBudget]);
+        }
+
+        $budget = $maximumBudget;
         if ($budget !== null) {
             $query->whereRaw('CASE WHEN discount_percent > 0 THEN ROUND(price * (1 - discount_percent / 100), -3) ELSE price END <= ?', [$budget]);
         }
@@ -346,14 +437,31 @@ class ChatbotService
 
     private function maximumBudget(string $message): ?int
     {
-        if (! preg_match('/(?:duoi|toi da|ngan sach)\s*(\d+(?:[.,]\d+)?)\s*(trieu|tr|m|nghin|ngan|k)/', $message, $matches)
-            && ! preg_match('/(\d+(?:[.,]\d+)?)\s*(trieu|tr|m|nghin|ngan|k)/', $message, $matches)) {
+        if (! preg_match('/(?:duoi|toi da|ngan sach)\s*(\d+(?:[.,]\d+)?)\s*(trieu|tr|m|nghin|ngan|k|vnd|dong)/', $message, $matches)
+            && ! preg_match('/(\d+(?:[.,]\d+)?)\s*(trieu|tr|m|nghin|ngan|k|vnd|dong)/', $message, $matches)) {
             return null;
         }
 
         $amount = (float) str_replace(',', '.', $matches[1]);
         $unit = $matches[2];
-        $factor = in_array($unit, ['trieu', 'tr', 'm'], true) ? 1_000_000 : 1_000;
+        $factor = in_array($unit, ['trieu', 'tr', 'm'], true)
+            ? 1_000_000
+            : (in_array($unit, ['nghin', 'ngan', 'k'], true) ? 1_000 : 1);
+
+        return (int) round($amount * $factor);
+    }
+
+    private function minimumBudget(string $message): ?int
+    {
+        if (! preg_match('/(?:tu|toi thieu|ngan sach tu)\s*(\d+(?:[.,]\d+)?)\s*(trieu|tr|m|nghin|ngan|k|vnd|dong)/', $message, $matches)) {
+            return null;
+        }
+
+        $amount = (float) str_replace(',', '.', $matches[1]);
+        $unit = $matches[2];
+        $factor = in_array($unit, ['trieu', 'tr', 'm'], true)
+            ? 1_000_000
+            : (in_array($unit, ['nghin', 'ngan', 'k'], true) ? 1_000 : 1);
 
         return (int) round($amount * $factor);
     }

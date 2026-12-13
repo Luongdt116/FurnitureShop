@@ -37,7 +37,7 @@ Guest order lookup contract: `GET /orders-lookup` renders the form/result, `POST
 
 Widget gửi `sessionId`, `context.url` same-origin, message tùy chọn và `preferences` từ form nhu cầu: room_type, product_type, budget_min/max, material, color, style, dimensions, notes. Backend lọc candidate products active từ DB rồi gọi Gemini server-side. Model chỉ trả response, candidate product IDs và suggested questions; backend validate candidate IDs và dựng card fields/URLs lại từ DB. API key không vào client hoặc logs. Chi tiết tại route contract và `docs/02-backend/phase-07-chatbot/README.md`.
 
-Cấu hình vận hành: key lấy từ Google AI Studio API keys và đặt trong `.env` local hoặc Secret Manager production; model/base URL là cấu hình, không hard-code. Laravel gọi Gemini `generateContent` với header `x-goog-api-key`; key không phải token đăng nhập và tuyệt đối không gửi tới browser. Webhook của khách vẫn dùng CSRF/session của Laravel. Kiểm tra quota/rate limit/billing theo project, giới hạn context/output tokens, xử lý 401/403/404/429/timeout/5xx và fallback.
+Cấu hình vận hành: key lấy từ Google AI Studio API keys và đặt trong `.env` local hoặc Secret Manager production; model/base URL là cấu hình, không hard-code. Laravel gọi Gemini Interactions API `POST /v1beta/interactions` với header `x-goog-api-key`; key không phải token đăng nhập và tuyệt đối không gửi tới browser. Webhook của khách vẫn dùng CSRF/session của Laravel. Kiểm tra quota/rate limit/billing theo project, giới hạn context/output tokens, xử lý 401/403/404/429/timeout/5xx và fallback. Không gửi lịch sử chat hoặc thông tin cá nhân tới provider; câu trả lời fallback lấy product thật từ catalog database.
 
 ## Quy trình cuối kỳ
 

@@ -22,6 +22,11 @@ HTTP → routes/web.php → middleware → FormRequest → Policy → Controller
 | TV2 | cart, checkout, payment, auth/account, cancellation và mọi thay đổi `products.stock` | cung cấp Enum, `CancellationService`, `StockService` cho TV3 |
 | TV3 | orders/lookup, returns/reviews, chatbot, admin orders/returns/users | gọi services TV2, không tự cập nhật stock |
 
+### Trạng thái TV3 chatbot sau TASK 5 (2026-12-13)
+
+- `POST /chat/webhook` nhận message/session/preferences; `ChatController` lưu hội thoại và gọi `ChatbotService`. Service dùng candidate active products từ DB; `GeminiClient` chỉ chạy server-side khi cấu hình provider sẵn sàng, rồi backend whitelist IDs và dựng lại product cards/URL từ dữ liệu DB. Widget lưu nội dung, cards và câu hỏi gợi ý để khôi phục lịch sử.
+- Follow-up ngắn về ngân sách/phòng/chất liệu/màu dùng ngữ cảnh chat trước để tiếp tục tư vấn. Người dùng xác nhận luồng chatbot hoạt động; Unit/API/Feature và RBAC automated verification thuộc TV3 TASK 6 tại `phase-08-verification/`. Không đổi route, schema hoặc hợp đồng giữa thành viên.
+
 ## Nguồn dữ liệu và hợp đồng
 
 - Schema duy nhất: `database/migrations/`; không sửa migration đã chạy, không nhập SQL và không tạo schema/index trùng.

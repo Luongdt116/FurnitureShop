@@ -29,7 +29,16 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 
 ## 2026-12-09 — Bổ sung hướng dẫn cấu hình Gemini chatbot
 
-- Nêu cách tạo key trong Google AI Studio, cấu hình `.env`/`config/services.php`/Secret Manager, endpoint `generateContent`, header `x-goog-api-key`, giới hạn token/quota và xử lý lỗi. Làm rõ Gemini API key khác với CSRF/session token của khách và không bao giờ đi tới browser/log/Git.
+- Nêu cách tạo key trong Google AI Studio, cấu hình `.env`/`config/services.php`/Secret Manager, endpoint Interactions API, header `x-goog-api-key`, giới hạn token/quota và xử lý lỗi. Làm rõ Gemini API key khác với CSRF/session token của khách và không bao giờ đi tới browser/log/Git.
+
+## 2026-12-13 — TV3 TASK 5: chatbot sản phẩm và Gemini Interactions
+
+- Thêm client Gemini server-side có JSON schema output, timeout, retry có điều kiện, log không chứa prompt/key, lọc thông tin cá nhân và fallback khi thiếu key/provider lỗi.
+- Webhook nhận form nhu cầu; model chỉ chọn IDs từ active products đã truy vấn. Backend tự dựng thẻ, giá, ảnh, tồn kho và URL sản phẩm từ DB; lưu thẻ trong metadata message hiện có.
+- Widget Shadow DOM giữ history/cards ở localStorage, tạo nodes bằng DOM API/textContent và chỉ điều hướng tới same-origin URL. Không đổi route/schema.
+- Tại thời điểm triển khai ban đầu, môi trường làm việc chưa xác minh được Gemini provider và PHPUnit/E2E; chatbot có fallback theo catalog DB. Trạng thái sau rà soát tương tác được ghi tiếp bên dưới và trong `phase-07-chatbot/README.md`.
+- Rà soát lỗi tương tác chat từ ảnh: follow-up ngắn như ngân sách “khoảng 30 triệu” trước đây bị phân loại ngoài phạm vi; cập nhật `ChatbotService` để giữ ngữ cảnh gợi ý sản phẩm và thêm unit regression test. PHP lint và `git diff --check` PASS; PHPUnit chờ xác minh trong PHP 8.3/Docker (Docker Desktop engine hiện không kết nối được).
+- Người dùng xác nhận chatbot đã hoạt động; chốt TV3 TASK 5 theo xác nhận giao diện thủ công. Tự động kiểm thử provider/webhook và ma trận RBAC chuyển sang TV3 TASK 6; kế hoạch và hiện trạng test nằm tại `docs/02-backend/phase-08-verification/README.md`.
 
 ## 2026-12-10 — TV3 TASK 1: xác minh schema ảnh bằng chứng đổi trả
 

@@ -1,5 +1,5 @@
 import { BaseComponent } from './base-component';
-import { StorageService, ChatMessage } from '../services/storage';
+import { StorageService, ChatMessage, ChatPreferences } from '../services/storage';
 import { WebhookService } from '../services/webhook';
 
 export class ChatWindow extends BaseComponent {
@@ -79,6 +79,14 @@ export class ChatWindow extends BaseComponent {
       flex-direction: column;
       gap: 8px;
     }
+
+    .preferences { border-top: 1px solid #eee; background: #fffdf9; }
+    .preferences summary { padding: 8px 16px; color: #6d5431; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .preferences-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 0 12px 10px; }
+    .preferences-fields input, .preferences-fields select {
+      min-width: 0; width: 100%; padding: 7px; border: 1px solid #ddd4c7; border-radius: 7px; background: white; font: inherit; font-size: 11px;
+    }
+    .preferences-fields .wide { grid-column: 1 / -1; }
 
     .message {
       max-width: 80%;
@@ -286,8 +294,9 @@ export class ChatWindow extends BaseComponent {
     sendBtn.type = 'button';
     const handleSend = () => {
       const text = input.value.trim();
-      if (text) {
-        this.sendMessage(text);
+      const preferences = this.collectPreferences();
+      if (text || Object.keys(preferences).length > 0) {
+        this.sendMessage(text || 'Tư vấn sản phẩm theo các tiêu chí đã chọn.');
         input.value = '';
       }
     };
@@ -303,8 +312,11 @@ export class ChatWindow extends BaseComponent {
     inputArea.appendChild(input);
     inputArea.appendChild(sendBtn);
 
+    const preferences = this.createPreferencesForm();
+
     window.appendChild(header);
     window.appendChild(messages);
+    window.appendChild(preferences);
     window.appendChild(inputArea);
 
     this.shadow.replaceChildren();
@@ -343,7 +355,7 @@ export class ChatWindow extends BaseComponent {
         context: {
           url: window.location.href
         },
-        history: this.storage.getMessages().slice(-10) // Send last 10 messages
+        preferences: this.collectPreferences()
       });
 
       // Update message status
@@ -376,6 +388,75 @@ export class ChatWindow extends BaseComponent {
         this.addSystemMessage('Chưa gửi được tin nhắn. Bạn thử lại sau nhé.');
       }
     }
+  }
+
+  private createPreferencesForm(): HTMLDetailsElement {
+    const details = this.createElement('details', 'preferences') as HTMLDetailsElement;
+    const summary = this.createElement('summary', '', 'Thêm tiêu chí tìm sản phẩm');
+    const fields = this.createElement('div', 'preferences-fields');
+    const select = (name: string, label: string, options: string[]): HTMLSelectElement => {
+      const control = this.createElement('select') as HTMLSelectElement;
+      control.name = name;
+      control.setAttribute('aria-label', label);
+      const empty = this.createElement('option', '', label) as HTMLOptionElement;
+      empty.value = '';
+      control.appendChild(empty);
+      options.forEach((option) => {
+        const item = this.createElement('option', '', option) as HTMLOptionElement;
+        item.value = option;
+        control.appendChild(item);
+      });
+      return control;
+    };
+    const input = (name: string, label: string, type = 'text', wide = false): HTMLInputElement => {
+      const control = this.createElement('input') as HTMLInputElement;
+      control.name = name;
+      control.type = type;
+      control.placeholder = label;
+      control.setAttribute('aria-label', label);
+      if (wide) control.classList.add('wide');
+      return control;
+    };
+
+    fields.append(
+      select('room_type', 'Loại phòng', ['Phòng khách', 'Phòng ngủ', 'Phòng ăn', 'Phòng bếp']),
+      select('product_type', 'Loại sản phẩm', ['Sofa', 'Giường', 'Bàn ăn', 'Tủ', 'Đèn', 'Ghế']),
+      input('budget_min', 'Ngân sách từ (VNĐ)', 'number'),
+      input('budget_max', 'Ngân sách đến (VNĐ)', 'number'),
+      select('material', 'Chất liệu', ['Gỗ sồi', 'Gỗ tự nhiên', 'Gỗ óc chó', 'Vải', 'Da', 'Kim loại', 'Mây tre']),
+      select('style', 'Phong cách', ['Hiện đại', 'Tối giản', 'Bắc Âu', 'Japandi']),
+      input('color', 'Màu sắc'),
+      input('dimensions', 'Kích thước không gian'),
+      input('notes', 'Ghi chú thêm', 'text', true),
+    );
+
+    details.append(summary, fields);
+
+    return details;
+  }
+
+  private collectPreferences(): ChatPreferences {
+    const preferences: ChatPreferences = {};
+    const fields = this.shadow.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.preferences-fields [name]');
+    fields.forEach((field) => {
+      const value = field.value.trim();
+      if (!value) return;
+
+      if (field.name === 'budget_min' || field.name === 'budget_max') {
+        const amount = Number(value);
+        if (Number.isSafeInteger(amount) && amount >= 0) {
+          if (field.name === 'budget_min') preferences.budget_min = amount;
+          else preferences.budget_max = amount;
+        }
+        return;
+      }
+
+      if (['room_type', 'product_type', 'material', 'color', 'style', 'dimensions', 'notes'].includes(field.name)) {
+        (preferences as unknown as Record<string, string | number>)[field.name] = value;
+      }
+    });
+
+    return preferences;
   }
 
   private renderMessage(message: ChatMessage, container?: HTMLElement) {
