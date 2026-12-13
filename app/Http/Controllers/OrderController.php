@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Http\Requests\Orders\CancelOrderRequest;
 use App\Http\Requests\Orders\OrderIndexRequest;
 use App\Models\Order;
 use App\Services\CancellationService;
+use App\Support\Money;
 use App\Support\OrderStatusDisplay;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +42,20 @@ class OrderController extends Controller
             ->paginate(8)
             ->withQueryString();
 
+        $orders->getCollection()->each(function (Order $order): void {
+            $paymentMethod = PaymentMethod::tryFrom((string) $order->payment_method);
+            $paymentStatusValue = (string) ($order->latestPayment?->status ?? $order->payment_status);
+            $paymentStatus = PaymentStatus::tryFrom($paymentStatusValue);
+
+            $order->setAttribute('payment_method_label', $paymentMethod?->label() ?? $order->payment_method);
+            $order->setAttribute('payment_status_label', $paymentStatus?->label() ?? $paymentStatusValue);
+            $order->setAttribute('total_display', Money::formatVnd(Money::toMinorUnits((string) $order->total)));
+            $order->items->each(function ($item): void {
+                $item->setAttribute('unit_price_display', Money::formatVnd(Money::toMinorUnits((string) $item->unit_price)));
+                $item->setAttribute('line_total_display', Money::formatVnd(Money::toMinorUnits((string) $item->line_total)));
+            });
+        });
+
         return view('storefront.orders.index', compact('orders', 'status', 'statusLabels'));
     }
 
@@ -58,11 +75,25 @@ class OrderController extends Controller
         $this->authorize('view', $order);
 
         $statusLabels = OrderStatusDisplay::labels();
+        $paymentMethod = PaymentMethod::tryFrom((string) $order->payment_method);
+        $paymentMethodLabel = $paymentMethod?->label() ?? $order->payment_method;
+        $paymentStatusValue = (string) ($order->latestPayment?->status ?? $order->payment_status);
+        $paymentStatus = PaymentStatus::tryFrom($paymentStatusValue);
+        $paymentStatusLabel = $paymentStatus?->label() ?? $paymentStatusValue;
+        $onlinePayment = $paymentMethod?->isOnline() ?? false;
+        $paymentExpiresAt = $order->payment_expires_at;
+        $paymentExpiresAtDisplay = $paymentExpiresAt?->copy()
+            ->timezone(config('app.display_timezone', 'Asia/Ho_Chi_Minh'));
+        $paymentExpiresAtUtc = $paymentExpiresAt?->copy()->utc()->toIso8601String();
+        $showPaymentCountdown = $onlinePayment
+            && $paymentStatus === PaymentStatus::Pending
+            && $order->status !== 'cancelled'
+            && $paymentExpiresAt !== null;
         $canCancel = in_array($order->status, ['preparing', 'awaiting_shipment'], true);
-        $canPay = in_array($order->payment_method, ['online_demo', 'vnpay', 'vietqr'], true)
-            && in_array($order->payment_status, ['pending', 'failed'], true)
+        $canPay = $onlinePayment
+            && in_array($paymentStatus, [PaymentStatus::Pending, PaymentStatus::Failed], true)
             && in_array($order->status, ['preparing', 'awaiting_shipment'], true)
-            && $order->payment_expires_at?->isFuture() === true;
+            && $paymentExpiresAt?->isFuture() === true;
         $canReturn = $order->status === 'delivered';
         $canReview = $canReturn;
         $alreadyRequested = DB::table('return_request_items')
@@ -76,8 +107,34 @@ class OrderController extends Controller
         $returnableQuantities = $order->items->mapWithKeys(fn ($item) => [
             $item->id => max(0, $item->quantity - (int) ($alreadyRequested[$item->id] ?? 0)),
         ]);
+        foreach (['subtotal', 'shipping_fee', 'discount_amount', 'total'] as $amountField) {
+            $order->setAttribute(
+                $amountField.'_display',
+                Money::formatVnd(Money::toMinorUnits((string) $order->{$amountField}))
+            );
+        }
+        $order->items->each(function ($item): void {
+            $item->setAttribute('unit_price_display', Money::formatVnd(Money::toMinorUnits((string) $item->unit_price)));
+            $item->setAttribute('line_total_display', Money::formatVnd(Money::toMinorUnits((string) $item->line_total)));
+        });
 
-        return view('storefront.orders.show', compact('order', 'statusLabels', 'canCancel', 'canPay', 'canReturn', 'canReview', 'returnableQuantities'));
+        return view('storefront.orders.show', compact(
+            'order',
+            'statusLabels',
+            'paymentMethodLabel',
+            'paymentStatusValue',
+            'paymentStatusLabel',
+            'onlinePayment',
+            'paymentExpiresAt',
+            'paymentExpiresAtDisplay',
+            'paymentExpiresAtUtc',
+            'showPaymentCountdown',
+            'canCancel',
+            'canPay',
+            'canReturn',
+            'canReview',
+            'returnableQuantities'
+        ));
     }
 
     public function cancel(CancelOrderRequest $request, Order $order, CancellationService $cancellations): RedirectResponse

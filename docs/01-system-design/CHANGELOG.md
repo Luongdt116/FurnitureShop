@@ -2,6 +2,13 @@
 
 Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase tiếp theo. Đây là log nối tiếp; không dùng thay cho tracker task.
 
+## 2026-12-13 — TV2 TASK 6: dữ liệu Checkout và Payment
+
+- Checkout controller truyền danh sách địa chỉ tài khoản, phương thức `PaymentMethod` enum và tóm tắt giỏ tính từ dữ liệu DB bằng minor units; địa chỉ mặc định chỉ điền sẵn vào các field đang có.
+- Danh sách/chi tiết đơn hiển thị nhãn PaymentMethod/PaymentStatus từ Enum, trạng thái lấy từ DB, `payment_expires_at` hiển thị theo `Asia/Ho_Chi_Minh`; countdown JS chỉ hiển thị và không gửi yêu cầu hủy/cập nhật trạng thái.
+- Không đổi URL, route, schema, migration hoặc payload (**không đổi contract**); không sửa `routes/web.php`. Phase record và tracker: `docs/02-backend/phase-04-cart-checkout-payment/README.md`, `docs/features/team-integration/progress/progress-backend.md`.
+- Bằng chứng hiện có: Pint, PHP lint, Blade compile và `git diff --check` đạt; tests/browser/MySQL chưa chạy, còn theo dõi ở TASK 7.
+
 ## 2026-12-02 — FE handoff và quy trình cập nhật BE
 
 - Trạng thái: nhóm xác nhận FE hoàn tất và bàn giao cho BE.

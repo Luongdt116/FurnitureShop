@@ -4,6 +4,16 @@ Phạm vi: giỏ guest/user, áp dụng coupon, checkout idempotent, thanh toán
 
 ## Task implementation records
 
+## 2026-12-13 — TV2 / TASK 6: Dữ liệu Checkout và Payment — Chờ kiểm thử
+
+- File đã sửa: `app/Enums/PaymentMethod.php`, `app/Http/Requests/Checkout/CheckoutFormRequest.php`, `app/Services/CartService.php`, `app/Http/Controllers/CheckoutController.php`, `app/Http/Controllers/OrderController.php`, `resources/views/storefront/checkout.blade.php`, `resources/views/storefront/orders/index.blade.php`, `resources/views/storefront/orders/show.blade.php`.
+- Luồng MVC: GET `/checkout` → middleware auth/active hiện có → `CheckoutController@index` → `CartService::checkoutSummary()` đọc giỏ/sản phẩm từ DB và tính tiền bằng minor units → controller nạp `user_addresses` cùng `PaymentMethod` enum → Blade render dữ liệu. GET `/orders/{order}` → `OrderController@show` nạp đơn/payment từ DB, ánh xạ `PaymentMethod`/`PaymentStatus` enum và truyền hạn UTC cùng thời gian hiển thị theo `config('app.display_timezone')` (`Asia/Ho_Chi_Minh`).
+- Tóm tắt checkout lấy tên, ảnh, số lượng và giá hiện hành từ các dòng giỏ/sản phẩm DB; địa chỉ mặc định đã lưu chỉ điền sẵn vào các trường hiện có. POST contract vẫn là `recipient_name`, `phone`, `province`, `district`, `ward`, `address_line`, `note`, `payment_method`, `idempotency_key`; không yêu cầu `address_id`.
+- Payment status và expiry render từ `orders`/`payments`; countdown JS chỉ tính thời gian và cập nhật nội dung hiển thị, không POST, không gọi API, không đổi status/hủy đơn.
+- Không đổi URL, route, schema, migration hoặc payload — **không đổi contract**. Không sửa `routes/web.php`.
+- Đã xác minh: Pint trên các PHP file đổi, `php -l` cho Enum/Controller/FormRequest/Service, `php artisan view:cache`, `git diff --check` đều đạt. Chưa chạy test suite hoặc kiểm tra bằng browser/MySQL.
+- Bước tiếp theo: TV2 TASK 7 bổ sung/chạy test checkout, payment display/status; sau khi Docker/MySQL test sẵn sàng xác minh saved-address prefill và trạng thái expired/pending thực tế.
+
 ## 2026-12-11 — TV2 / Thanh toán online, timeout, hủy và tồn kho — Chờ kiểm chứng DB
 
 - File tạo/sửa: `app/Services/CancellationService.php`, `app/Services/StockService.php`, `app/Services/ReturnInventoryService.php`, `app/Services/AdminCatalogService.php`, `app/Http/Controllers/PaymentCallbackController.php`, `app/Console/Commands/ExpireOnlinePayments.php`, `app/Services/OrderPlacementService.php`; migration mới `database/migrations/2026_12_11_000001_add_unique_payment_transaction_code.php`.

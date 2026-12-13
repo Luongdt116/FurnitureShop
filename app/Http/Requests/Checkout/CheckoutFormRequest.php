@@ -25,7 +25,7 @@ class CheckoutFormRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:5000'],
             'payment_method' => [
                 'required',
-                Rule::in([PaymentMethod::Cod->value, PaymentMethod::OnlineDemo->value]),
+                Rule::in(PaymentMethod::checkoutValues()),
             ],
             'idempotency_key' => ['required', 'uuid'],
         ];

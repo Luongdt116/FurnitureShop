@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Cart;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,41 @@ class CartService
             ->with(['product.images'])
             ->orderBy('id')
             ->get();
+    }
+
+    /** @return array{items: Collection<int, array<string, mixed>>, subtotal: string, subtotal_minor_units: int} */
+    public function checkoutSummary(?User $user, string $sessionId, ?string $pendingGuestSessionId = null): array
+    {
+        $subtotalMinorUnits = 0;
+        $items = $this->visibleItems($user, $sessionId, $pendingGuestSessionId)
+            ->map(function (Cart $cartItem) use (&$subtotalMinorUnits): array {
+                $product = $cartItem->product;
+                $unitPriceMinorUnits = $product && $product->is_active
+                    ? Money::finalProductUnitPrice(
+                        (string) $product->getRawOriginal('price'),
+                        (int) $product->discount_percent
+                    )
+                    : 0;
+                $lineTotalMinorUnits = $unitPriceMinorUnits * (int) $cartItem->quantity;
+                $subtotalMinorUnits += $lineTotalMinorUnits;
+
+                return [
+                    'name' => $product?->name ?? 'Sản phẩm',
+                    'image_path' => $product?->image
+                        ?? $product?->images?->firstWhere('is_primary', true)?->path
+                        ?? $product?->images?->first()?->path,
+                    'quantity' => (int) $cartItem->quantity,
+                    'unit_price_minor_units' => $unitPriceMinorUnits,
+                    'line_total_minor_units' => $lineTotalMinorUnits,
+                ];
+            })
+            ->values();
+
+        return [
+            'items' => $items,
+            'subtotal' => Money::fromMinorUnits($subtotalMinorUnits),
+            'subtotal_minor_units' => $subtotalMinorUnits,
+        ];
     }
 
     public function add(?User $user, string $sessionId, ?string $pendingGuestSessionId, int $productId, int $quantity): Product
