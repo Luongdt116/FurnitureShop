@@ -75,6 +75,7 @@ class AccountController extends Controller
                     'address_limit' => 'Mỗi tài khoản chỉ được lưu tối đa 10 địa chỉ giao hàng.',
                 ]);
             }
+
             $makeDefault = (bool) ($validated['is_default'] ?? false) || ! $hasAddresses;
 
             if ($makeDefault) {

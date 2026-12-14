@@ -234,6 +234,10 @@ class OrderController extends Controller
             $lockedRequest->save();
         });
 
-        return back()->with('success', 'Đã hoàn tất yêu cầu đổi/trả và ghi nhận hàng đã kiểm tra vào kho.');
+        $message = $validated['status'] === 'completed'
+            ? 'Đã hoàn tất yêu cầu đổi/trả; hàng đã kiểm tra được ghi nhận vào kho.'
+            : 'Đã cập nhật trạng thái yêu cầu đổi/trả.';
+
+        return back()->with('success', $message);
     }
 }

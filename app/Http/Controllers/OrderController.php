@@ -4,22 +4,25 @@ namespace App\Http\Controllers;
 
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+
 use App\Http\Requests\Orders\CancelOrderRequest;
 use App\Http\Requests\Orders\OrderIndexRequest;
 use App\Models\Order;
 use App\Services\CancellationService;
 use App\Support\Money;
+
 use App\Support\OrderStatusDisplay;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class OrderController extends Controller
 {
     public function index(OrderIndexRequest $request): View
     {
-        $this->authorize('viewAny', Order::class);
+        Gate::authorize('viewAny', Order::class);
         $filters = $request->validated();
         $statusLabels = ['all' => 'Tất cả'] + OrderStatusDisplay::labels();
         $status = $filters['status'] ?? 'all';
@@ -72,7 +75,7 @@ class OrderController extends Controller
             ])
             ->whereKey($order->getKey())
             ->firstOrFail();
-        $this->authorize('view', $order);
+        Gate::authorize('view', $order);
 
         $statusLabels = OrderStatusDisplay::labels();
         $paymentMethod = PaymentMethod::tryFrom((string) $order->payment_method);
@@ -143,7 +146,7 @@ class OrderController extends Controller
             ->orders()
             ->whereKey($order->getKey())
             ->firstOrFail();
-        $this->authorize('cancel', $ownedOrder);
+        Gate::authorize('cancel', $ownedOrder);
 
         if ($ownedOrder->status === 'cancelled') {
             return redirect()->route('orders.show', $ownedOrder)

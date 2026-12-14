@@ -39,4 +39,12 @@ return [
         'secret' => env('PAYMENT_CALLBACK_SECRET'),
     ],
 
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.8-flash'),
+        'base_url' => rtrim(env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'), '/'),
+        'timeout_seconds' => (int) env('GEMINI_TIMEOUT_SECONDS', 12),
+        'max_output_tokens' => (int) env('GEMINI_MAX_OUTPUT_TOKENS', 512),
+    ],
+
 ];

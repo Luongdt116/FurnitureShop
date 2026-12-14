@@ -54,8 +54,8 @@
                     <p><strong>Lý do:</strong> {{ $returnRequest->reason }}</p>
                     <p><strong>Ngày gửi:</strong> {{ $returnRequest->requested_at?->format('d/m/Y H:i') }}</p>
                     @if ($returnRequest->evidence_image)
-                        <a href="{{ \Illuminate\Support\Facades\Storage::url($returnRequest->evidence_image) }}" target="_blank" rel="noopener" class="return-evidence-link">
-                            <img src="{{ \Illuminate\Support\Facades\Storage::url($returnRequest->evidence_image) }}" alt="Ảnh bằng chứng đổi trả" class="return-evidence-image">
+                        <a href="{{ route('orders.returns.evidence', [$order, $returnRequest]) }}" target="_blank" rel="noopener" class="return-evidence-link">
+                            <img src="{{ route('orders.returns.evidence', [$order, $returnRequest]) }}" alt="Ảnh bằng chứng đổi trả" class="return-evidence-image" loading="lazy">
                             <span>Xem ảnh bằng chứng</span>
                         </a>
                     @endif

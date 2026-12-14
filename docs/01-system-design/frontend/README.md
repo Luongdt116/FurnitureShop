@@ -44,7 +44,7 @@ Browser → Route → Middleware → FormRequest/Policy → Controller → Servi
 
 - Storefront: `/`, `/catalog`, `/catalog/search`, `/catalog/suggestions`, `/product/{slug}`.
 - Cart/checkout/account: `/cart`, `/checkout`, `/account/profile`, `/account/addresses`.
-- Orders: `/orders`, `/orders/{order}`, `/orders/{order}/returns`, guest lookup `GET|POST /orders-lookup`.
+- Orders: `/orders`, `/orders/{order}`, `/orders/{order}/returns`, protected evidence `GET /orders/{order}/returns/{returnRequest}/evidence`, guest lookup `GET|POST /orders-lookup`.
 - Admin: `/admin/*`; phân quyền từ middleware/database, không role-switch phía client.
 - Chat webhook: `POST /chat/webhook`; request có `sessionId`, `message` tùy chọn, `context.url` same-origin và `preferences` (room_type, product_type, budget_min/max, material, color, style, dimensions, notes). Response giữ `response`, `products[]` và `suggestedQuestions[]`; URL thẻ do backend tạo từ DB và phải cùng origin. Widget form là thay đổi mới, được phép trong shell chatbot để khớp yêu cầu báo cáo cuối kỳ.
 - Form mutation dùng Laravel route, `@csrf`, server validation và PRG; lỗi trả lại input an toàn, không giữ mật khẩu.
@@ -72,4 +72,4 @@ Tuan6 là mẫu high-fidelity ngoài repository. Chỉ mở `index.html`, `admin
 
 ## Chatbot Gemini form contract (delta 2026-12-09)
 
-Chat widget cần một form gọn để nhập nhu cầu sản phẩm; tối thiểu có loại phòng/loại sản phẩm và khoảng ngân sách, thêm các tiêu chí tùy chọn chất liệu/màu/phong cách/kích thước/ghi chú. Tôn trọng layout, màu, font, hiệu ứng và responsive của widget hiện tại. Server gọi Gemini; browser không nhận API key. Giá/tồn kho/ảnh/URL trong cards luôn được server dựng lại từ product DB. Chi tiết payload và response nằm trong `docs/features/team-integration/route-contracts/route-contract-member-1.md`.
+Chat widget cần một form gọn để nhập nhu cầu sản phẩm; tối thiểu có loại phòng/loại sản phẩm và khoảng ngân sách, thêm các tiêu chí tùy chọn chất liệu/màu/phong cách/kích thước/ghi chú. Tôn trọng layout, màu, font, hiệu ứng và responsive của widget hiện tại. Server gọi Gemini Interactions API khi đã cấu hình; nếu chưa có key thì fallback bằng truy vấn catalog thật, không giả vờ đã kết nối AI. Browser không nhận API key. Giá/tồn kho/ảnh/URL trong cards luôn được server dựng lại từ product DB. Widget chỉ tạo DOM node và dùng `textContent`, chỉ nhận URL cùng origin; message/cards/suggested questions được lưu cùng nhau trong localStorage để khôi phục sau khi tải lại trang. Chi tiết payload và response nằm trong `docs/features/team-integration/route-contracts/route-contract-member-1.md`.

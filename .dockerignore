@@ -16,6 +16,7 @@ gha-creds-*.json
 auth.json
 node_modules
 vendor
+bootstrap/cache/*.php
 public/build
 public/hot
 public/storage

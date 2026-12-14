@@ -22,6 +22,11 @@ HTTP → routes/web.php → middleware → FormRequest → Policy → Controller
 | TV2 | cart, checkout, payment, auth/account, cancellation và mọi thay đổi `products.stock` | cung cấp Enum, `CancellationService`, `StockService` cho TV3 |
 | TV3 | orders/lookup, returns/reviews, chatbot, admin orders/returns/users | gọi services TV2, không tự cập nhật stock |
 
+### Trạng thái TV3 chatbot sau TASK 5 (2026-12-13)
+
+- `POST /chat/webhook` nhận message/session/preferences; `ChatController` lưu hội thoại và gọi `ChatbotService`. Service dùng candidate active products từ DB; `GeminiClient` chỉ chạy server-side khi cấu hình provider sẵn sàng, rồi backend whitelist IDs và dựng lại product cards/URL từ dữ liệu DB. Widget lưu nội dung, cards và câu hỏi gợi ý để khôi phục lịch sử.
+- Follow-up ngắn về ngân sách/phòng/chất liệu/màu dùng ngữ cảnh chat trước để tiếp tục tư vấn. Người dùng xác nhận luồng chatbot hoạt động; Unit/API/Feature và RBAC automated verification thuộc TV3 TASK 6 tại `phase-08-verification/`. Không đổi route, schema hoặc hợp đồng giữa thành viên.
+
 ## Nguồn dữ liệu và hợp đồng
 
 - Schema duy nhất: `database/migrations/`; không sửa migration đã chạy, không nhập SQL và không tạo schema/index trùng.
@@ -52,6 +57,29 @@ HTTP → routes/web.php → middleware → FormRequest → Policy → Controller
 - Guest lookup is implemented in `OrderLookupController`: form validates `order_code` + phone/email `contact`, matches normalized values using `hash_equals`, returns a generic credential failure, and stores only one verified order ID in session for 10 minutes. Output masks phone/address and contains no payment details. The named limiter is registered in `AppServiceProvider` for per-IP and per-IP/code limits.
 - Route contract changed for TV1, but TV3 did not edit `routes/web.php`: TV1 must replace the current GET closure with `OrderLookupController@index` and add POST `/orders-lookup` → `OrderLookupController@verify`, name `orders.lookup.verify`, middleware `throttle:orders-lookup`. Until that integration lands, guest lookup is not reachable end-to-end.
 - The TV2 OrderStatus enum is still absent on this branch. `OrderStatusDisplay` maps only the five persisted DB values as a temporary display adapter; it must be connected to TV2's enum after handoff. No schema change.
+
+### 2026-12-11 update — guest lookup route integration
+
+- After the route handoff was checked against the branch, the remaining GET closure was replaced with `OrderLookupController@index`; POST `/orders-lookup` now targets `OrderLookupController@verify` with `throttle:orders-lookup`. The lookup form posts to `route('orders.lookup.verify')`.
+- Added `CustomerOrderAndLookupTest` for route binding/throttle, verified phone lookup and masking, generic failure/session clearing, customer order ownership, and cancellation validation/service behavior. PHP syntax and `git diff --check` pass; Docker runtime tests are pending because the local Docker API is unavailable to this session.
+- The TV2 `OrderStatus` enum is still missing. Task 2 remains pending until TV2 handoff and MySQL `furniture_test` runs pass.
+
+### 2026-12-11 update — use TV2 OrderStatus enum
+
+- `OrderStatus` is now present on the merged `main` branch (`398a87b`). `OrderStatusDisplay::labels()` delegates to the enum cases and labels; order filters and customer Views therefore use the shared status contract.
+
+### 2026-12-11 update — TV3 Task 2 verified
+
+- TV3 Task 2 is complete on `Duc_Luong`: customer list/detail/cancellation and guest lookup are integrated with the routes and shared `OrderStatus` enum. `OrderController` uses `Gate::authorize()` because this repository's base Controller does not include the `AuthorizesRequests` trait.
+- Verification in Docker: `CustomerOrderAndLookupTest` 5 passed (37 assertions); full suite 35 passed (462 assertions); Pint `--test` passed for the 3 Task 2 PHP files; `route:list --name=orders.lookup` shows GET and POST. No schema change.
+- TV3 Task 3 was completed and verified later on 2026-12-11; see the completion record below.
+
+### 2026-12-11 update — TV3 Task 3 verified
+
+- Returns use existing return_requests and return_request_items; multiple requests per order remain supported, and no schema or migration was added. Active requests reserve purchased quantity until rejected or cancelled.
+- New evidence is stored privately. The orders.returns.evidence route allows the owning customer or an active admin to stream the image, with compatibility for legacy evidence paths. Views no longer expose a direct public URL.
+- The admin flow advances requested → approved → received → inspected → completed. Stock remains unchanged before completion; the inspected → completed transition invokes ReturnInventoryService and records an idempotent movement. Completed refunds require refund_amount; pending requests are not shown as refunded.
+- Reviews require the same customer, delivered order, product and order item. Test evidence: ReturnsAndReviewsTest 4 passed (53 assertions), full suite 39 passed (515 assertions), Pint PASS.
 
 ## Mapping task → phase README
 

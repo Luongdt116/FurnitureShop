@@ -31,8 +31,8 @@ Current `routes/web.php` already declares:
 | Method | URL | Route name | Current role |
 | --- | --- | --- | --- |
 | GET | `/orders` | `orders.index` | Authenticated customer order list (`OrderController@index`) |
-| GET | `/orders-lookup` | `orders.lookup` | Guest order lookup form/result; TV1 must replace current closure |
-| POST | `/orders-lookup` | `orders.lookup.verify` | Verify guest order; TV1 must add route with `throttle:orders-lookup` |
+| GET | `/orders-lookup` | `orders.lookup` | `OrderLookupController@index`; guest order lookup form/result |
+| POST | `/orders-lookup` | `orders.lookup.verify` | `OrderLookupController@verify`; verify guest order with `throttle:orders-lookup` |
 | GET | `/admin/orders` | `admin.orders.index` | Admin order list |
 | GET | `/admin/users` | `admin.users.index` | Admin user list |
 | GET | `/product/{slug}` | `product.detail` | Product detail URL used by chatbot cards |
@@ -52,6 +52,7 @@ New actions should follow the current English route path style and preserve exis
 | GET | `/orders/{order}/returns` | `orders.returns.index` | `ReturnRequestController@index` | List return requests belonging to the order and customer |
 | POST | `/orders/{order}/returns` | `orders.returns.store` | `ReturnRequestController@store` | Create a return/exchange/refund request; multiple requests per order allowed |
 | GET | `/orders/{order}/returns/{returnRequest}` | `orders.returns.show` | `ReturnRequestController@show` | Request status, items, evidence, admin response, refund result |
+| GET | `/orders/{order}/returns/{returnRequest}/evidence` | `orders.returns.evidence` | `ReturnRequestController@evidence` | Stream private evidence only to the owning customer or an active admin; continue serving legacy paths through the same authorization check |
 | POST | `/orders/{order}/items/{orderItem}/reviews` | `reviews.store` | `ReviewController@store` | Review only after validating customer/order/item/product ownership and delivered state |
 | GET | `/admin/orders/{order}` | `admin.orders.show` | `Admin\OrderController@show` | Admin order detail and history |
 | PATCH | `/admin/orders/{order}/status` | `admin.orders.status` | `Admin\OrderController@updateStatus` | Validate allowed transition; record admin actor in status history |
@@ -62,11 +63,11 @@ New actions should follow the current English route path style and preserve exis
 | PATCH | `/admin/users/{user}` | `admin.users.update` | `Admin\UserController@update` | Update only database-backed role/status with authorization checks |
 | POST | `/chat/webhook` | `chat.webhook` | `ChatController@webhook` | Receive a chat turn and return JSON with optional real product cards/questions |
 
-`orders.index`, `admin.orders.index`, and `admin.users.index` remain the established list route names. Customer/admin list actions now use controllers; do not introduce alternate list route names. The guest lookup routes are the remaining route-registry handoff for TV1.
+`orders.index`, `admin.orders.index`, and `admin.users.index` remain the established list route names. Customer/admin list actions now use controllers; do not introduce alternate list route names. The guest lookup route contract was integrated into `routes/web.php` on `Duc_Luong` on 2026-12-11; verify it with `route:list` after merging.
 
 ### Guest order lookup details
 
-- TV1 owns the shared `routes/web.php` edit: replace the current GET closure with `OrderLookupController@index`, and add POST `/orders-lookup` named `orders.lookup.verify` with `throttle:orders-lookup`. The limiter allows at most 10 attempts/IP/minute and 3 attempts for each IP + normalized order-code/minute.
+- The current branch replaces the GET closure with `OrderLookupController@index` and registers POST `/orders-lookup` as `orders.lookup.verify` with `throttle:orders-lookup`. The limiter allows at most 10 attempts/IP/minute and 3 attempts for each IP + normalized order-code/minute.
 - POST fields are `order_code` (max 30) and `contact` (phone or email, max 255). Successful verification stores only the matching order ID and a 10-minute expiry in the server session. Every later GET resolves only that ID; a new lookup clears the previous verification. There is no guest cancellation or payment detail access.
 - Wrong order code and wrong contact return the same message. The result shows snapshots, status/tracking/history and total; it masks phone/address and omits payment details. Authenticated `/orders` pages remain scoped to `$request->user()->orders()` and use `OrderPolicy` with not-found behavior for other users' orders.
 
@@ -98,7 +99,7 @@ New actions should follow the current English route path style and preserve exis
 - Orders use existing `orders`, `order_items`, `payments`, and `order_status_histories`. Display only `preparing`, `awaiting_shipment`, `shipping`, `delivered`, and `cancelled` as the agreed labels. Never advance a cancelled order or invent a status.
 - Returns/reviews use existing `return_requests`, `return_request_items`, and `reviews`. Keep multiple requests per order; do not add a unique constraint on `return_requests.order_id`. Active return quantities reserve the remaining purchased quantity until rejected/cancelled. Stock is unchanged on request, approval, receipt, and inspection. After inspection passes, the `inspected` → `completed` transition calls `App\Services\ReturnInventoryService::restockInspectedReturn()` inside the same database transaction; it adds accepted quantities to product stock and records an `in` / `return_restocked` movement. The unique `product_stock_movements.return_request_item_id` key makes retries idempotent while preserving the existing order-item movement unique key.
 - Admin order transitions are `preparing` → `awaiting_shipment` → `shipping` → `delivered`; cancellation is a separate `CancellationService` operation. `delivered` and `cancelled` are terminal. Return request transitions are `requested` → `approved` → `received` → `inspected` → `completed`, with rejection allowed before completion.
-- Review validation requires the same authenticated user, delivered order, product, and order item to be linked.
+- Review validation locks the order and item, and requires the same authenticated user, delivered order, product, and order item to be linked. A duplicate review returns validation feedback. Return evidence is stored in the private local disk; only the owner/admin route can stream it. Existing `return_requests` and `return_request_items` are sufficient; multiple requests per order remain supported.
 - `POST /chat/webhook` is handled by `ChatController` and `ChatbotService`. It reads active products and stock from the database, creates product detail URLs with `route('product.detail', ..., false)`, and never uses the echo mock as a real responder. Current code is rule-based and has no AI provider; the 2026-12-09 target change requires Gemini server-side before the chatbot task is marked complete. Conversations/messages use the existing tables; additive migration `2026_11_26_000003_add_metadata_to_chat_messages` stores product cards and suggested questions as JSON metadata. The widget also persists messages/cards and its stable conversation ID in localStorage. Product links/images are accepted only when same-origin.
 - `orders.payment_expires_at` is the authoritative payment deadline used by checkout, callbacks, and the expiry command. New online `Payment` records mirror that timestamp in `payments.payment_expires_at` for payment-level display/integration. The UI never cancels expired payments itself.
 - Migration `2026_11_25_000002_add_payment_expiry_and_system_cancellation` adds the order-level deadline and system cancellation actor. Migration `2026_11_26_000001_add_payment_expiry_and_system_cancellation_actor` adds the payment-level mirror and backfills existing pending online payments from their creation time; it retains a redundant `cancelled_by` enum alteration for migration compatibility.
@@ -135,7 +136,7 @@ The widget submits to the existing `POST /chat/webhook`; TV3 owns the request ch
 
 ### Gemini credentials and request setup
 
-Store `GEMINI_API_KEY`, configurable `GEMINI_MODEL`, `GEMINI_BASE_URL` (default `https://generativelanguage.googleapis.com/v1beta`) and bounded token/timeout settings in Laravel config via `config/services.php`. Local secrets belong only in ignored `.env`; `.env.example` has empty placeholders. Production reads the key from Secret Manager. Call `POST {base_url}/models/{model}:generateContent` server-side with `x-goog-api-key`; do not use this key as a customer Bearer token. The browser sends only the app's existing session/CSRF credentials to `/chat/webhook`. The team must verify the selected model, API enablement, project quota/rate limits and billing before enabling the feature. Never log the key, raw prompt, PII or conversation text; log only safe status/latency/error codes and token usage metadata when available.
+Store `GEMINI_API_KEY`, configurable `GEMINI_MODEL`, `GEMINI_BASE_URL` (default `https://generativelanguage.googleapis.com/v1beta`) and bounded token/timeout settings in Laravel config via `config/services.php`. Local secrets belong only in ignored `.env`; `.env.example` has empty placeholders. Production reads the key from Secret Manager. Call `POST {base_url}/interactions` server-side with `x-goog-api-key`, `system_instruction`, JSON `response_format` and `store: false`; do not use this key as a customer Bearer token. The browser sends only the app's existing session/CSRF credentials to `/chat/webhook`. The team must verify the selected model, API enablement, project quota/rate limits and billing before enabling the feature. Never log the key, raw prompt, PII or conversation text; log only safe status/latency/error codes and token usage metadata when available. Chat history/cards are persisted in localStorage and the existing `chat_messages.metadata`; no migration is needed on this branch.
 
 ## Admin catalog, categories, and coupons contract (2026-12-10 — TV1 TASK 6)
 

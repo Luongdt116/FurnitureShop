@@ -62,6 +62,7 @@ class ReturnInventoryService
                     $actor,
                     'Nhập lại kho sau khi kiểm tra yêu cầu '.$lockedRequest->return_code
                 );
+
             }
         }, 3);
     }

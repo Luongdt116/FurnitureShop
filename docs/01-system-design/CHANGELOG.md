@@ -2,6 +2,13 @@
 
 Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase tiếp theo. Đây là log nối tiếp; không dùng thay cho tracker task.
 
+## 2026-12-14 — TV3 TASK 6 kiểm thử module và RBAC
+
+- Bổ sung test Gemini provider qua `Http::fake()`, webhook/history product cards và RBAC cho admin đơn TV3; không cần API key thật.
+- Full Laravel test suite trên PHP 8.3.37 + MySQL `furniture_test`: 57 passed (660 assertions). Không đổi route, schema hoặc service contract.
+- Pint theo đúng scope CI đạt (87 files); Composer, tests, npm audit, Vite build và image production cũng đạt. Sửa `.dockerignore` để bỏ cache Laravel `bootstrap/cache/*.php` khỏi build context: cache dev có thể trỏ đến Pail nhưng image production dùng `--no-dev`, khiến `artisan package:discover` trước đây lỗi.
+- Sửa bốn file PHP theo Pint; thêm `pint.json` loại khỏi lint đúng hai migration đã chạy, không sửa nội dung migration. Pint toàn repo hiện PASS (140 files). E2E browser/concurrency/load/EXPLAIN chưa xác minh. Xem phase 08.
+
 ## 2026-12-13 — TV2 TASK 6: dữ liệu Checkout và Payment
 
 - Checkout controller truyền danh sách địa chỉ tài khoản, phương thức `PaymentMethod` enum và tóm tắt giỏ tính từ dữ liệu DB bằng minor units; địa chỉ mặc định chỉ điền sẵn vào các field đang có.
@@ -36,7 +43,16 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 
 ## 2026-12-09 — Bổ sung hướng dẫn cấu hình Gemini chatbot
 
-- Nêu cách tạo key trong Google AI Studio, cấu hình `.env`/`config/services.php`/Secret Manager, endpoint `generateContent`, header `x-goog-api-key`, giới hạn token/quota và xử lý lỗi. Làm rõ Gemini API key khác với CSRF/session token của khách và không bao giờ đi tới browser/log/Git.
+- Nêu cách tạo key trong Google AI Studio, cấu hình `.env`/`config/services.php`/Secret Manager, endpoint Interactions API, header `x-goog-api-key`, giới hạn token/quota và xử lý lỗi. Làm rõ Gemini API key khác với CSRF/session token của khách và không bao giờ đi tới browser/log/Git.
+
+## 2026-12-13 — TV3 TASK 5: chatbot sản phẩm và Gemini Interactions
+
+- Thêm client Gemini server-side có JSON schema output, timeout, retry có điều kiện, log không chứa prompt/key, lọc thông tin cá nhân và fallback khi thiếu key/provider lỗi.
+- Webhook nhận form nhu cầu; model chỉ chọn IDs từ active products đã truy vấn. Backend tự dựng thẻ, giá, ảnh, tồn kho và URL sản phẩm từ DB; lưu thẻ trong metadata message hiện có.
+- Widget Shadow DOM giữ history/cards ở localStorage, tạo nodes bằng DOM API/textContent và chỉ điều hướng tới same-origin URL. Không đổi route/schema.
+- Tại thời điểm triển khai ban đầu, môi trường làm việc chưa xác minh được Gemini provider và PHPUnit/E2E; chatbot có fallback theo catalog DB. Trạng thái sau rà soát tương tác được ghi tiếp bên dưới và trong `phase-07-chatbot/README.md`.
+- Rà soát lỗi tương tác chat từ ảnh: follow-up ngắn như ngân sách “khoảng 30 triệu” trước đây bị phân loại ngoài phạm vi; cập nhật `ChatbotService` để giữ ngữ cảnh gợi ý sản phẩm và thêm unit regression test. PHP lint và `git diff --check` PASS; PHPUnit chờ xác minh trong PHP 8.3/Docker (Docker Desktop engine hiện không kết nối được).
+- Người dùng xác nhận chatbot đã hoạt động; chốt TV3 TASK 5 theo xác nhận giao diện thủ công. Tự động kiểm thử provider/webhook và ma trận RBAC chuyển sang TV3 TASK 6; kế hoạch và hiện trạng test nằm tại `docs/02-backend/phase-08-verification/README.md`.
 
 ## 2026-12-10 — TV3 TASK 1: xác minh schema ảnh bằng chứng đổi trả
 
@@ -102,3 +118,27 @@ Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase ti
 - Thêm Unit/Feature tests cho enum/chuyển trạng thái, phép tính tiền minor units, guest cart merge và ownership, checkout/coupon/idempotency/rollback, callback IPN, timeout/hủy/hoàn kho, hồ sơ/địa chỉ và RBAC.
 - Bằng chứng trên MySQL `furniture_test`: Task 7 **30 tests (175 assertions)**; full suite **60 tests (600 assertions)**; Pint, PHP lint và `git diff --check` đạt.
 - Không đổi contract; không sửa migration cũ, không chạy `migrate:fresh`, không sửa `routes/web.php`. Route coupon apply/remove vẫn chờ TV1 ghép; chưa có browser hoặc multi-process concurrency test.
+
+## 2026-12-11 — TV3 TASK 2 cập nhật: ghép guest lookup routes
+
+- Sau khi kiểm tra nhánh, route GET `/orders-lookup` vẫn là closure và route POST chưa được đăng ký. Đã ghép GET tới `OrderLookupController@index` và POST tới `OrderLookupController@verify` với `throttle:orders-lookup`; không đổi URI/field/schema contract.
+- Form tra cứu chuyển sang dùng named route `orders.lookup.verify`; thêm `CustomerOrderAndLookupTest` cho route binding/throttle, lookup và che PII, session verification, ownership đơn và luồng hủy.
+- Kiểm tra cú pháp PHP và `git diff --check` pass. Chưa chạy test/route:list trong Docker do Docker API không khả dụng trong phiên Codex. Task 2 còn chờ Enum `OrderStatus` của TV2 và kiểm thử MySQL `furniture_test`.
+
+## 2026-12-11 — TV3 TASK 2 cập nhật: dùng OrderStatus Enum của TV2
+
+- Sau khi TV2 merge Enum vào `main` (commit `398a87b`), cập nhật `App\Support\OrderStatusDisplay::labels()` dùng `App\Enums\OrderStatus::cases()` và `label()` thay cho danh sách status tạm.
+- Bộ lọc và View orders nay dùng chung status contract; không đổi schema hay URI. Task 2 vẫn chờ chạy test mới/full suite trên MySQL `furniture_test` trước khi đóng hoặc chuyển sang Task 3.
+
+## 2026-12-11 — TV3 hoàn tất TASK 2: đơn khách và tra cứu vãng lai
+
+- Nối `OrderStatusDisplay` với Enum TV2 và route guest lookup GET/POST; sửa `OrderController` dùng `Gate::authorize()` phù hợp base Controller hiện tại.
+- Xác minh Docker: `CustomerOrderAndLookupTest` 5 passed (37 assertions), full suite 35 passed (462 assertions), Pint 3 files PASS và `route:list --name=orders.lookup` đăng ký đủ GET/POST.
+- Không đổi schema. Cập nhật phase 05, backend design và progress tracker; tại thời điểm ghi nhận Task 3 chưa bắt đầu, xem entry Task 3 phía dưới.
+
+## 2026-12-11 — TV3 hoàn tất TASK 3: đổi trả, hoàn tiền và đánh giá
+
+- Không cần migration mới: schema hiện có hỗ trợ nhiều yêu cầu trên một đơn, dòng sản phẩm/số lượng, ảnh, trạng thái, phản hồi admin và refund amount; không tạo lại unique constraint cho return_requests.order_id.
+- Ảnh bằng chứng mới được lưu private; thêm route orders.returns.evidence chỉ chủ đơn hoặc admin active xem được, đồng thời hỗ trợ đọc dữ liệu path cũ có kiểm quyền.
+- Kiểm thử chứng minh nhiều request không vượt số lượng đã mua, không ghi stock ở request/approval/received/inspected, chỉ ghi movement ở inspected → completed; review sai đơn/chưa giao bị từ chối, review trùng trả validation.
+- Bằng chứng Docker: 4 test mục 3 passed (53 assertions), toàn bộ suite 39 passed (515 assertions), Pint PASS. Ghi nhận tại phase 05, shared/frontend design, route contract và backend progress.

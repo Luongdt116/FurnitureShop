@@ -102,7 +102,7 @@
                             @endforeach
                         </ul>
                         @if ($returnRequest->evidence_image)
-                            <a href="{{ \Illuminate\Support\Facades\Storage::url($returnRequest->evidence_image) }}" target="_blank" rel="noopener">Mở ảnh bằng chứng</a>
+                            <a href="{{ route('orders.returns.evidence', [$order, $returnRequest]) }}" target="_blank" rel="noopener">Mở ảnh bằng chứng</a>
                         @endif
                         @if ($returnRequest->admin_note)<p class="admin-return-note"><strong>Phản hồi:</strong> {{ $returnRequest->admin_note }}</p>@endif
                         @if ($returnRequest->reject_reason)<p class="text-danger"><strong>Lý do từ chối:</strong> {{ $returnRequest->reject_reason }}</p>@endif

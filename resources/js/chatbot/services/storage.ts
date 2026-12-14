@@ -9,6 +9,18 @@ export interface ChatProduct {
   attributes?: Record<string, string | number>;
 }
 
+export interface ChatPreferences {
+  room_type?: string;
+  product_type?: string;
+  budget_min?: number;
+  budget_max?: number;
+  material?: string;
+  color?: string;
+  style?: string;
+  dimensions?: string;
+  notes?: string;
+}
+
 export interface ChatMessage {
   id: string;
   text: string;
