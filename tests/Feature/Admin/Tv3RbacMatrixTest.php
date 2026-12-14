@@ -5,9 +5,11 @@ namespace Tests\Feature\Admin;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ReturnRequest;
 use App\Models\ReturnRequestItem;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
@@ -135,6 +137,18 @@ class Tv3RbacMatrixTest extends TestCase
 
         $this->assertSame('preparing', $order->fresh()->status);
         $this->assertDatabaseMissing('order_status_histories', ['order_id' => $order->id]);
+    }
+
+    public function test_admin_is_denied_when_its_role_lacks_the_required_permission(): void
+    {
+        $admin = $this->createUser('admin', true);
+        $role = Role::query()->where('name', 'admin')->firstOrFail();
+        $permission = Permission::query()->where('code', 'reports.view')->firstOrFail();
+        $role->permissions()->detach($permission->id);
+
+        $this->actingAs($admin)
+            ->get(route('admin.reports.revenue'))
+            ->assertForbidden();
     }
 
     private function createUser(string $role, bool $isActive): User

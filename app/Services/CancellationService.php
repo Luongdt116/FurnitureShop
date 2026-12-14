@@ -144,7 +144,6 @@ class CancellationService
 
         $this->stockService->restockForCancellation($order, $actor);
 
-
         $wasPaid = in_array($order->payment_status, ['paid', 'completed'], true)
             || $payments->contains(fn (Payment $payment) => in_array($payment->status, ['paid', 'completed'], true));
         $nextPaymentStatus = $actorType === 'system'

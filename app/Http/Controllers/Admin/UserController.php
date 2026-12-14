@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -22,6 +23,7 @@ class UserController extends Controller
         ]);
 
         $users = User::query()
+            ->with(['roles:id,name'])
             ->withCount('orders')
             ->when($filters['q'] ?? null, function ($query, string $term) {
                 $query->where(function ($query) use ($term) {
@@ -73,9 +75,23 @@ class UserController extends Controller
                 }
             }
 
+            $previousRole = $lockedUser->role;
+            $previousActive = (bool) $lockedUser->is_active;
             $lockedUser->role = $validated['role'];
             $lockedUser->is_active = (bool) $validated['is_active'];
             $lockedUser->save();
+
+            if ($previousRole !== $lockedUser->role || $previousActive !== $lockedUser->is_active) {
+                $audit = [
+                    'actor_id' => $request->user()->id,
+                    'target_user_id' => $lockedUser->id,
+                    'old_role' => $previousRole,
+                    'new_role' => $lockedUser->role,
+                    'old_active' => $previousActive,
+                    'new_active' => (bool) $lockedUser->is_active,
+                ];
+                DB::afterCommit(static fn () => Log::info('User RBAC assignment changed.', $audit));
+            }
         });
 
         return back()->with('success', 'Đã cập nhật vai trò và trạng thái tài khoản.');

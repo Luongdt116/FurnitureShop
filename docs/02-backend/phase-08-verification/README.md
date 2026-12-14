@@ -93,3 +93,11 @@ Giữ nguyên scope/contract ở phần trên. Khi một task được mapping v
   - `docker exec -e APP_ENV=production furniture_app php artisan package:discover --ansi`: **PASS**. Job `docker-production-build` trong `.github/workflows/ci.yml` build trực tiếp `Dockerfile.production` trên GitHub Actions runner `ubuntu-latest` (trên máy Windows local đang đặt đồng hồ hệ thống giả lập `2026-12-10` nên Docker Hub từ chối chứng chỉ TLS ngắn hạn khi pull base image mới `php:8.3-apache`, sẽ được xác nhận trực tiếp qua log job `Build Production Cloud Run Image` trên GitHub Actions ngay sau khi `git push`).
 - Còn thiếu hoặc blocker: triển khai thật lên Google Cloud Run đang ở chế độ chờ cấp `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA` và ngân sách theo đúng quy định không tự tạo tài nguyên tính phí; `deploy-gcp.yml` tự động ghi thông báo an toàn khi chưa cấu hình biến môi trường.
 - Bước tiếp theo / thành viên phụ thuộc: TV1 đã hoàn tất 100% các mục TASK 1 → TASK 8; sẵn sàng tiếp nhận PR và route contracts từ TV2 & TV3 trên nhánh `main` dưới sự bảo vệ của workflow `CI`.
+
+## 2026-12-15 — Main: xác minh CI, RBAC và kiểm thử
+
+- Branch `main`; các thay đổi trong working tree chưa commit/push. Các PDF hướng dẫn trong `docs/` vẫn untracked và không bị chỉnh sửa.
+- Đã áp dụng migration RBAC theo kiểu bổ sung, chạy thành công trên DB phát triển và `furniture_test`; giữ dữ liệu/schema role cũ để tương thích, không dùng `migrate:fresh`.
+- Docker local: PHPUnit **87 passed (835 assertions)**; Pint **150 files PASS**; `composer validate --no-check-publish` PASS; YAML workflow/deploy parse PASS.
+- CI cấu hình cài PCOV, sinh Clover coverage và lưu artifact; chưa thể xác nhận artifact/GitHub Actions cho tới khi commit/push. Branch protection là thao tác cấu hình riêng trên GitHub.
+- GCP production chưa bật: cần cấu hình project/region, service account IAM và GitHub secrets trước khi deploy.

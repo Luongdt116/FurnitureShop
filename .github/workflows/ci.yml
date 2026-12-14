@@ -64,7 +64,7 @@ jobs:
           php-version: '8.3'
           extensions: mbstring, dom, fileinfo, mysql, pdo_mysql, bcmath, zip, gd, exif, pcntl
           tools: composer:v2
-          coverage: none
+          coverage: pcov
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -87,44 +87,7 @@ jobs:
           php artisan key:generate --ansi
 
       - name: Check code style with Laravel Pint
-        run: |
-          ./vendor/bin/pint --test \
-            app/Http/Controllers/NewsletterController.php \
-            app/Http/Controllers/PublicPageController.php \
-            app/Http/Controllers/StorefrontController.php \
-            app/Http/Controllers/Admin/CategoryController.php \
-            app/Http/Controllers/Admin/DashboardController.php \
-            app/Http/Controllers/Admin/ProductController.php \
-            app/Http/Controllers/Admin/ReportController.php \
-            app/Http/Controllers/Admin/VoucherController.php \
-            app/Http/Middleware \
-            app/Http/Requests \
-            app/Models/Category.php \
-            app/Models/Coupon.php \
-            app/Models/NewsletterSubscriber.php \
-            app/Models/Product.php \
-            app/Models/ProductImage.php \
-            app/Policies \
-            app/Providers \
-            app/Services/AdminCatalogService.php \
-            app/Services/CouponService.php \
-            app/Services/RevenueCalculationService.php \
-            app/Services/StorefrontCatalogService.php \
-            app/Support \
-            bootstrap/app.php \
-            bootstrap/providers.php \
-            config \
-            database/factories \
-            database/seeders \
-            routes \
-            tests
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            CHANGED_PHP=$(git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" -- '*.php' | grep -v '^database/migrations/2026_11_' || true)
-            if [ -n "$CHANGED_PHP" ]; then
-              ./vendor/bin/pint --test $CHANGED_PHP
-            fi
-          fi
-
+        run: ./vendor/bin/pint --test app bootstrap/app.php bootstrap/providers.php config routes database/factories database/seeders tests database/migrations/2026_12_14_000001_create_rbac_roles_permissions.php
       - name: Install NPM dependencies, audit & build Vite assets
         run: |
           npm ci
@@ -135,7 +98,15 @@ jobs:
         run: php artisan migrate --force --ansi
 
       - name: Execute Unit & Feature test suite
-        run: php artisan test --ansi
+        run: ./vendor/bin/phpunit --testdox --coverage-clover=coverage.xml
+
+      - name: Upload PHPUnit coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phpunit-coverage
+          path: coverage.xml
+          if-no-files-found: ignore
 
   docker-production-build:
     name: Build Production Cloud Run Image

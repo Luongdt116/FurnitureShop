@@ -244,43 +244,43 @@ Route::middleware(['auth', 'active', 'admin'])->prefix('admin')->name('admin.')-
     Route::get('/', [DashboardController::class, 'redirectRoot'])->name('index');
 
     // 5.2 Dashboard & Pure Accounting Reports (Module 1 - Done)
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/reports/revenue', [ReportController::class, 'revenue'])->name('reports.revenue');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('permission:dashboard.view')->name('dashboard');
+    Route::get('/reports/revenue', [ReportController::class, 'revenue'])->middleware('permission:reports.view')->name('reports.revenue');
     Route::get('/reports/revenue/export', [ReportController::class, 'exportRevenueCsv'])
         ->middleware('throttle:export')
-        ->name('reports.revenue.export');
+        ->middleware('permission:reports.export')->name('reports.revenue.export');
 
     // 5.3 Products Management
-    Route::get('/products', [AdminProductController::class, 'index'])->name('products.index');
-    Route::get('/products/create', [AdminProductController::class, 'create'])->name('products.create');
-    Route::post('/products', [AdminProductController::class, 'store'])->middleware('throttle:admin-write')->name('products.store');
-    Route::get('/products/{product}/edit', [AdminProductController::class, 'edit'])->name('products.edit');
-    Route::put('/products/{product}', [AdminProductController::class, 'update'])->middleware('throttle:admin-write')->name('products.update');
-    Route::delete('/products/{product}', [AdminProductController::class, 'destroy'])->middleware('throttle:admin-write')->name('products.destroy');
+    Route::get('/products', [AdminProductController::class, 'index'])->middleware('permission:products.view')->name('products.index');
+    Route::get('/products/create', [AdminProductController::class, 'create'])->middleware('permission:products.create')->name('products.create');
+    Route::post('/products', [AdminProductController::class, 'store'])->middleware(['throttle:admin-write', 'permission:products.create'])->name('products.store');
+    Route::get('/products/{product}/edit', [AdminProductController::class, 'edit'])->middleware('permission:products.update')->name('products.edit');
+    Route::put('/products/{product}', [AdminProductController::class, 'update'])->middleware(['throttle:admin-write', 'permission:products.update'])->name('products.update');
+    Route::delete('/products/{product}', [AdminProductController::class, 'destroy'])->middleware(['throttle:admin-write', 'permission:products.delete'])->name('products.destroy');
 
     // 5.4 Categories Management
-    Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
-    Route::post('/categories', [AdminCategoryController::class, 'store'])->middleware('throttle:admin-write')->name('categories.store');
-    Route::get('/categories/{category}/edit', [AdminCategoryController::class, 'edit'])->name('categories.edit');
-    Route::put('/categories/{category}', [AdminCategoryController::class, 'update'])->middleware('throttle:admin-write')->name('categories.update');
-    Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy'])->middleware('throttle:admin-write')->name('categories.destroy');
+    Route::get('/categories', [AdminCategoryController::class, 'index'])->middleware('permission:categories.view')->name('categories.index');
+    Route::post('/categories', [AdminCategoryController::class, 'store'])->middleware(['throttle:admin-write', 'permission:categories.create'])->name('categories.store');
+    Route::get('/categories/{category}/edit', [AdminCategoryController::class, 'edit'])->middleware('permission:categories.update')->name('categories.edit');
+    Route::put('/categories/{category}', [AdminCategoryController::class, 'update'])->middleware(['throttle:admin-write', 'permission:categories.update'])->name('categories.update');
+    Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy'])->middleware(['throttle:admin-write', 'permission:categories.delete'])->name('categories.destroy');
 
     // 5.5 Orders & Returns Management (Teammate 3 Slot)
-    Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
-    Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
-    Route::patch('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
-    Route::patch('/orders/{order}/tracking', [AdminOrderController::class, 'updateTracking'])->name('orders.tracking');
-    Route::post('/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->name('orders.cancel');
-    Route::patch('/returns/{returnRequest}', [AdminOrderController::class, 'updateReturn'])->name('returns.update');
+    Route::get('/orders', [AdminOrderController::class, 'index'])->middleware('permission:orders.view')->name('orders.index');
+    Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->middleware('permission:orders.view')->name('orders.show');
+    Route::patch('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->middleware('permission:orders.update')->name('orders.status');
+    Route::patch('/orders/{order}/tracking', [AdminOrderController::class, 'updateTracking'])->middleware('permission:orders.update')->name('orders.tracking');
+    Route::post('/orders/{order}/cancel', [AdminOrderController::class, 'cancel'])->middleware('permission:orders.cancel')->name('orders.cancel');
+    Route::patch('/returns/{returnRequest}', [AdminOrderController::class, 'updateReturn'])->middleware('permission:returns.update')->name('returns.update');
 
     // 5.6 Vouchers & Promotion Management
-    Route::get('/vouchers', [AdminVoucherController::class, 'index'])->name('vouchers.index');
-    Route::post('/vouchers', [AdminVoucherController::class, 'store'])->middleware('throttle:admin-write')->name('vouchers.store');
-    Route::get('/vouchers/{voucher}/edit', [AdminVoucherController::class, 'edit'])->name('vouchers.edit');
-    Route::put('/vouchers/{voucher}', [AdminVoucherController::class, 'update'])->middleware('throttle:admin-write')->name('vouchers.update');
-    Route::delete('/vouchers/{voucher}', [AdminVoucherController::class, 'destroy'])->middleware('throttle:admin-write')->name('vouchers.destroy');
+    Route::get('/vouchers', [AdminVoucherController::class, 'index'])->middleware('permission:vouchers.view')->name('vouchers.index');
+    Route::post('/vouchers', [AdminVoucherController::class, 'store'])->middleware(['throttle:admin-write', 'permission:vouchers.create'])->name('vouchers.store');
+    Route::get('/vouchers/{voucher}/edit', [AdminVoucherController::class, 'edit'])->middleware('permission:vouchers.update')->name('vouchers.edit');
+    Route::put('/vouchers/{voucher}', [AdminVoucherController::class, 'update'])->middleware(['throttle:admin-write', 'permission:vouchers.update'])->name('vouchers.update');
+    Route::delete('/vouchers/{voucher}', [AdminVoucherController::class, 'destroy'])->middleware(['throttle:admin-write', 'permission:vouchers.delete'])->name('vouchers.destroy');
 
     // 5.7 Users & Members Management (Teammate 3 Slot)
-    Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
-    Route::patch('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+    Route::get('/users', [AdminUserController::class, 'index'])->middleware('permission:users.view')->name('users.index');
+    Route::patch('/users/{user}', [AdminUserController::class, 'update'])->middleware('permission:users.update')->name('users.update');
 });

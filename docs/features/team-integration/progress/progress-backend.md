@@ -53,3 +53,14 @@ Prompt FE đã được phân bổ tại `docs/03-frontend/phase-01-setup/`; cá
 ## Bổ sung cho báo cáo cuối kỳ (09/12/2026)
 
 Đối chiếu hướng dẫn CI/CD, Unit Test, API Test và RBAC trên LMS. TV1 phụ trách workflow CI/CD/deploy-readiness; mỗi TV viết và ghi bằng chứng tests cho module riêng. Chatbot của TV3 được cập nhật từ rule-based/free text sang form nhu cầu + Gemini server-side; chưa đánh dấu xong cho đến khi có kiểm chứng API/Widget và fallback.
+
+
+## 2026-12-15 — Main: RBAC, CI coverage, final verification
+
+- Branch: `main`; changes are present in the working tree and are not committed yet.
+- Added database-backed `Role`, `Permission`, `role_user`, and `role_permissions`; migration backfills legacy `users.role` values and seeds admin/customer permissions. Kept the legacy role field as the current primary-role/UI compatibility field; Eloquent syncs it to `role_user`.
+- Added `EnsurePermission` middleware and per-action permission checks for admin routes; Policies/FormRequests/controllers now check customer permissions for account, checkout, own orders, returns and reviews. Added audit log on role/status changes and a negative test for an admin role missing `reports.view`.
+- CI: Pint over application/config/routes/tests plus the new migration (excluding generated bootstrap cache and two legacy migrations); PCOV + Clover artifact; README CI badge.
+- Local evidence on PHP 8.3.37/MySQL `furniture_test`: migration PASS on local default DB and `furniture_test`; PHPUnit **87 passed (835 assertions)**; Pint **150 files PASS**; `composer validate --no-check-publish` PASS. Coverage artifact and GitHub Actions run await push because local container lacks PCOV.
+- Remaining: check GitHub Actions after push; require its CI status in branch protection. GCP production setup remains pending secrets/IAM/project resources and approval.
+- The PDFs in `docs/` remain untracked and untouched.

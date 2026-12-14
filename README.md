@@ -4,6 +4,8 @@
 
 ---
 
+![CI Status](https://github.com/Luongdt116/FurnitureShop/actions/workflows/ci.yml/badge.svg)
+
 ## 1. CÔNG NGHỆ & YÊU CẦU HỆ THỐNG
 - **Ngôn ngữ**: PHP 8.3+
 - **Framework**: Laravel 13.x

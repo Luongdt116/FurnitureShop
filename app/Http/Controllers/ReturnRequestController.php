@@ -80,6 +80,7 @@ class ReturnRequestController extends Controller
         ]);
 
         $user = $request->user();
+        abort_unless($user->hasPermissionTo('returns.create'), 403);
         $storedEvidence = null;
         $selectedLines = collect($validated['items'])
             ->filter(fn (array $line) => (int) $line['quantity'] > 0)

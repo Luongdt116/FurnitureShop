@@ -45,3 +45,11 @@ Không chạy `migrate:fresh` trên database phát triển. Khi ghi kết quả,
 - **Chất lượng/CI:** Pint đúng scope `.github/workflows/ci.yml` đạt (**87 files**), Pint toàn dự án đạt (**140 files**, cấu hình loại hai migration đã chạy), `git diff --check`, Composer validate/audit, `npm audit` (0 vulnerabilities), Vite build và production Docker build đều đạt. Image dùng Composer `--no-dev`, xác nhận chạy PHP 8.3.37 và không chứa `.env`.
 - Không chỉnh nội dung hai migration cũ đã chạy; chỉ định rõ chúng trong `pint.json` để bỏ khỏi kiểm tra định dạng.
 - Không cần Gemini API key thật; `Http::fake()` được dùng để tránh gọi provider bên ngoài. Browser E2E, concurrency/load và `EXPLAIN` production-like chưa nằm trong bằng chứng của lượt này.
+
+## RBAC/CI/CD bổ sung theo hướng dẫn LMS (2026-12-15)
+
+- RBAC Laravel hiện có Role, Permission, `role_user`, `role_permissions`; migration chuyển role hiện có sang pivot, role `admin` được seed bộ quyền quản trị theo từng hành động. Các route admin kiểm tra permission bằng middleware server-side; Policy/Gate tiếp tục bảo vệ báo cáo và ownership. `EnsureAdmin` vẫn là cổng vào admin, permission mới quyết định quyền theo chức năng. UI chỉ được ẩn control theo quyền để hỗ trợ trải nghiệm, không thay middleware/Policy.
+- Thay đổi role vẫn phải giữ tối thiểu một admin hoạt động, chặn tự khóa/tự hạ quyền và ghi audit log ai thay quyền gì cho ai. Test phải gồm allow và deny, bao gồm admin bị thiếu permission.
+- Unit Test dùng PHPUnit/Laravel theo Arrange–Act–Assert; Unit test cô lập đơn vị bằng fake/mock ở boundary, Feature test kiểm tra route/database. CI cài PCOV, tạo `coverage.xml` và lưu artifact. Coverage là chỉ số quan sát, không đặt 100% làm điều kiện merge.
+- CI chạy trên push/PR, lint toàn bộ PHP, validate/audit dependency, build assets, MySQL migration/test và build Docker production. CD chỉ sau CI xanh trên `main`; cần bật branch protection thủ công trên GitHub và kiểm tra status check `CI`.
+- Trạng thái hiện tại được ghi ở `phase-08-verification/README.md`: migration, PHPUnit (87 passed/835 assertions), Pint (150 files) và Composer validation đã đạt tại local Docker; GitHub Actions/PCOV artifact và branch protection còn chờ push, GCP còn chờ cấu hình môi trường.

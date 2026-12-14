@@ -27,6 +27,7 @@ class ReviewController extends Controller
         ]);
 
         $user = $request->user();
+        abort_unless($user->hasPermissionTo('reviews.create'), 403);
         $ownedOrder = $user->orders()->whereKey($order->getKey())->firstOrFail();
 
         if ($ownedOrder->status !== 'delivered' || (int) $orderItem->order_id !== (int) $ownedOrder->id) {
