@@ -16,14 +16,7 @@ const updatePaymentCountdowns = () => {
         const millisecondsLeft = deadline - Date.now();
         if (millisecondsLeft <= 0) {
             element.classList.add('is-expired');
-            const triggerKey = `online-payment-expiry-${element.dataset.orderId}`;
-            if (!window.sessionStorage.getItem(triggerKey)) {
-                window.sessionStorage.setItem(triggerKey, 'submitted');
-                remaining.textContent = 'Đã hết hạn · Đang hủy đơn hàng…';
-                element.querySelector('[data-expire-form]')?.requestSubmit();
-            } else {
-                remaining.textContent = 'Đã hết hạn · Đơn hàng đang được hệ thống xử lý';
-            }
+            remaining.textContent = 'Đã hết hạn · Hệ thống đang cập nhật trạng thái đơn hàng';
             return;
         }
 

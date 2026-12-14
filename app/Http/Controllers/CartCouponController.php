@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\CartService;
 use App\Services\CouponService;
+use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -30,15 +31,27 @@ class CartCouponController extends Controller
                 'coupon_code' => 'Thêm sản phẩm vào giỏ trước khi áp dụng mã ưu đãi.',
             ]);
         }
-        $subtotal = $items->sum(fn ($item): float => (float) ($item->product?->final_price ?? 0) * (int) $item->quantity);
-        $result = $this->couponService->validateAndCalculate($validated['coupon_code'], $subtotal);
+        $subtotalMinorUnits = $items->sum(function ($item): int {
+            if (! $item->product || ! $item->product->is_active) {
+                return 0;
+            }
+
+            return Money::finalProductUnitPrice(
+                (string) $item->product->getRawOriginal('price'),
+                (int) $item->product->discount_percent
+            ) * (int) $item->quantity;
+        });
+        $result = $this->couponService->validateAndCalculate(
+            $validated['coupon_code'],
+            Money::fromMinorUnits($subtotalMinorUnits)
+        );
 
         $request->session()->put('applied_coupon', [
             'coupon_id' => $result['coupon_id'],
             'code' => $result['code'],
         ]);
 
-        return back()->with('success', "Đã áp dụng mã {$result['code']}; giảm ".number_format($result['discount_amount'], 0, ',', '.').'₫.');
+        return back()->with('success', "Đã áp dụng mã {$result['code']}; giảm ".Money::formatVnd(Money::toMinorUnits($result['discount_amount'])).'₫.');
     }
 
     public function remove(Request $request): RedirectResponse

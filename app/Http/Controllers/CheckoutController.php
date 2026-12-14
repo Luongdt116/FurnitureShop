@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Cart;
+use App\Enums\PaymentMethod;
+use App\Http\Requests\Checkout\CheckoutFormRequest;
 use App\Services\CartService;
 use App\Services\OrderPlacementService;
+use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -19,30 +21,56 @@ class CheckoutController extends Controller
 
     public function index(Request $request): View
     {
-        $cartItems = $this->cartService->visibleItems(
-            $request->user(),
+        abort_unless($request->user()?->is_active, 403);
+
+        $user = $request->user();
+        $cartSummary = $this->cartService->checkoutSummary(
+            $user,
             $request->session()->getId(),
             $request->session()->get('pending_guest_cart_session_id')
         );
-        $subtotal = $cartItems->sum(fn (Cart $item) => ($item->product?->final_price ?? $item->product?->price ?? 0) * $item->quantity);
-        $idempotencyKey = old('idempotency_key') ?: (string) Str::uuid();
+        $addresses = $user->addresses()
+            ->orderByDesc('is_default')
+            ->orderByDesc('id')
+            ->get(['id', 'recipient_name', 'phone', 'province', 'district', 'ward', 'address_line', 'is_default']);
+        $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
+        $paymentMethods = array_map(static fn (PaymentMethod $method): array => [
+            'value' => $method->value,
+            'label' => $method->label(),
+            'description' => match ($method) {
+                PaymentMethod::Cod => 'Thanh toán sau khi nhận và kiểm tra sản phẩm.',
+                PaymentMethod::OnlineDemo => 'Sau khi đặt đơn, bạn có 30 phút để thanh toán. Hạn cụ thể sẽ hiển thị trong mục Đơn hàng.',
+                default => '',
+            },
+            'suffix' => $method === PaymentMethod::Cod ? '(COD)' : '',
+        ], PaymentMethod::checkoutOptions());
+        $summaryItems = $cartSummary['items']->map(fn (array $item): array => [
+            ...$item,
+            'unit_price_display' => Money::formatVnd($item['unit_price_minor_units']),
+            'line_total_display' => Money::formatVnd($item['line_total_minor_units']),
+        ]);
+        $idempotencyKey = $request->session()->get('checkout.idempotency_key');
+        if (! is_string($idempotencyKey)) {
+            $idempotencyKey = (string) Str::uuid();
+            $request->session()->put('checkout.idempotency_key', $idempotencyKey);
+        }
 
-        return view('storefront.checkout', compact('cartItems', 'subtotal', 'idempotencyKey'));
+        return view('storefront.checkout', [
+            'summaryItems' => $summaryItems,
+            'subtotal' => $cartSummary['subtotal'],
+            'subtotalDisplay' => Money::formatVnd($cartSummary['subtotal_minor_units']),
+            'addresses' => $addresses,
+            'defaultAddress' => $defaultAddress,
+            'customerName' => $user->name,
+            'customerPhone' => $user->phone,
+            'paymentMethods' => $paymentMethods,
+            'idempotencyKey' => $idempotencyKey,
+        ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(CheckoutFormRequest $request): RedirectResponse
     {
-        $shipping = $request->validate([
-            'recipient_name' => ['required', 'string', 'max:150'],
-            'phone' => ['required', 'string', 'max:20'],
-            'province' => ['required', 'string', 'max:100'],
-            'district' => ['required', 'string', 'max:100'],
-            'ward' => ['required', 'string', 'max:100'],
-            'address_line' => ['required', 'string', 'max:500'],
-            'note' => ['nullable', 'string', 'max:5000'],
-            'payment_method' => ['required', 'in:cod,online_demo'],
-            'idempotency_key' => ['required', 'uuid', 'max:64'],
-        ]);
+        $shipping = $request->validated();
 
         $order = $this->orderPlacementService->place(
             $request->user(),
@@ -56,13 +84,16 @@ class CheckoutController extends Controller
         $request->session()->forget('pending_guest_cart_session_id');
         $request->session()->forget('cart');
         $request->session()->forget('applied_coupon');
+        $request->session()->forget('checkout.idempotency_key');
 
         $message = "Đặt hàng thành công. Mã đơn: {$order->order_code}";
         if ($order->payment_method !== 'cod' && $order->payment_expires_at) {
-            $deadline = $order->payment_expires_at->copy()->timezone('Asia/Ho_Chi_Minh')->format('H:i, d/m/Y');
+            $deadline = $order->payment_expires_at->copy()
+                ->timezone(config('app.display_timezone', 'Asia/Ho_Chi_Minh'))
+                ->format('H:i, d/m/Y');
             $message .= " Vui lòng thanh toán trong 30 phút, trước {$deadline}.";
         }
 
-        return redirect()->route('orders.index')->with('success', $message);
+        return redirect()->route('orders.show', $order)->with('success', $message);
     }
 }

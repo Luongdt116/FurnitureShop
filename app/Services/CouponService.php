@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Coupon;
+use App\Support\Money;
 use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -22,9 +23,9 @@ class CouponService
      *     coupon_id: int,
      *     code: string,
      *     discount_type: string,
-     *     discount_value: float,
-     *     discount_amount: float,
-     *     final_subtotal: float
+     *     discount_value: string,
+     *     discount_amount: string,
+     *     final_subtotal: string
      * }
      */
     public function validateAndCalculate(string $code, float|int|string $subtotal, ?Carbon $at = null): array
@@ -38,7 +39,25 @@ class CouponService
 
         $coupon = Coupon::query()->where('code', $normalizedCode)->first();
 
-        return $this->assertEligibleAndCalculate($coupon, (float) $subtotal, $at ?? Carbon::now());
+        return $this->assertEligibleAndCalculate($coupon, $subtotal, $at ?? Carbon::now());
+    }
+
+    /** Lock a selected coupon before checkout locks products. */
+    public function lockForCheckout(?string $code): ?Coupon
+    {
+        if ($code === null || trim($code) === '') {
+            return null;
+        }
+
+        $normalizedCode = $this->normalizeCode($code);
+        $coupon = Coupon::query()->where('code', $normalizedCode)->lockForUpdate()->first();
+        if ($coupon === null || ! $coupon->is_active) {
+            throw ValidationException::withMessages([
+                'coupon_code' => 'Mã ưu đãi không hợp lệ hoặc đã ngừng áp dụng.',
+            ]);
+        }
+
+        return $coupon;
     }
 
     /**
@@ -51,23 +70,27 @@ class CouponService
      *     coupon_id: int,
      *     code: string,
      *     discount_type: string,
-     *     discount_value: float,
-     *     discount_amount: float,
-     *     final_subtotal: float
+     *     discount_value: string,
+     *     discount_amount: string,
+     *     final_subtotal: string
      * }
      */
-    public function redeemInTransaction(string|int $couponCodeOrId, float|int|string $subtotal, ?Carbon $at = null): array
+    public function redeemInTransaction(Coupon|string|int $couponCodeOrId, float|int|string $subtotal, ?Carbon $at = null): array
     {
-        $query = Coupon::query()->lockForUpdate();
-
-        if (is_int($couponCodeOrId)) {
-            $coupon = $query->whereKey($couponCodeOrId)->first();
+        if ($couponCodeOrId instanceof Coupon) {
+            $coupon = $couponCodeOrId;
         } else {
-            $normalizedCode = $this->normalizeCode($couponCodeOrId);
-            $coupon = $normalizedCode !== '' ? $query->where('code', $normalizedCode)->first() : null;
+            $query = Coupon::query()->lockForUpdate();
+
+            if (is_int($couponCodeOrId)) {
+                $coupon = $query->whereKey($couponCodeOrId)->first();
+            } else {
+                $normalizedCode = $this->normalizeCode($couponCodeOrId);
+                $coupon = $normalizedCode !== '' ? $query->where('code', $normalizedCode)->first() : null;
+            }
         }
 
-        $result = $this->assertEligibleAndCalculate($coupon, (float) $subtotal, $at ?? Carbon::now());
+        $result = $this->assertEligibleAndCalculate($coupon, $subtotal, $at ?? Carbon::now());
 
         /** @var Coupon $lockedCoupon */
         $lockedCoupon = $result['coupon'];
@@ -83,14 +106,14 @@ class CouponService
      *     coupon_id: int,
      *     code: string,
      *     discount_type: string,
-     *     discount_value: float,
-     *     discount_amount: float,
-     *     final_subtotal: float
+     *     discount_value: string,
+     *     discount_amount: string,
+     *     final_subtotal: string
      * }
      */
-    private function assertEligibleAndCalculate(?Coupon $coupon, float $subtotal, Carbon $now): array
+    private function assertEligibleAndCalculate(?Coupon $coupon, float|int|string $subtotal, Carbon $now): array
     {
-        $cleanSubtotal = max(0.0, round($subtotal, 2));
+        $cleanSubtotal = max(0, Money::toMinorUnits($subtotal));
 
         if ($coupon === null || ! $coupon->is_active) {
             throw ValidationException::withMessages([
@@ -116,39 +139,39 @@ class CouponService
             ]);
         }
 
-        $minOrderAmount = (float) $coupon->min_order_amount;
+        $minOrderAmount = Money::toMinorUnits($coupon->min_order_amount);
         if ($cleanSubtotal < $minOrderAmount) {
             throw ValidationException::withMessages([
                 'coupon_code' => sprintf(
                     'Đơn hàng cần đạt tối thiểu %s₫ để áp dụng mã %s.',
-                    number_format($minOrderAmount, 0, ',', '.'),
+                    Money::formatVnd($minOrderAmount),
                     $coupon->code
                 ),
             ]);
         }
 
-        $discountValue = max(0.0, (float) $coupon->discount_value);
+        $discountValue = max(0, Money::toMinorUnits($coupon->discount_value));
         if ($coupon->discount_type === 'percent') {
-            $percent = min(100.0, $discountValue);
-            $discountAmount = round($cleanSubtotal * ($percent / 100.0), 2);
+            $percentBasisPoints = min(10_000, $discountValue);
+            $discountAmount = Money::divideRounded($cleanSubtotal * $percentBasisPoints, 10_000);
         } else {
-            $discountAmount = round($discountValue, 2);
+            $discountAmount = $discountValue;
         }
 
         if ($coupon->max_discount !== null) {
-            $discountAmount = min($discountAmount, max(0.0, (float) $coupon->max_discount));
+            $discountAmount = min($discountAmount, max(0, Money::toMinorUnits($coupon->max_discount)));
         }
 
-        $discountAmount = min($cleanSubtotal, max(0.0, $discountAmount));
+        $discountAmount = min($cleanSubtotal, max(0, $discountAmount));
 
         return [
             'coupon' => $coupon,
             'coupon_id' => (int) $coupon->id,
             'code' => (string) $coupon->code,
             'discount_type' => (string) $coupon->discount_type,
-            'discount_value' => $discountValue,
-            'discount_amount' => $discountAmount,
-            'final_subtotal' => max(0.0, round($cleanSubtotal - $discountAmount, 2)),
+            'discount_value' => (string) $coupon->discount_value,
+            'discount_amount' => Money::fromMinorUnits($discountAmount),
+            'final_subtotal' => Money::fromMinorUnits(max(0, $cleanSubtotal - $discountAmount)),
         ];
     }
 }

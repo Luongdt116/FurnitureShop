@@ -3,20 +3,20 @@
 namespace App\Services;
 
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
-use App\Models\Product;
-use App\Models\ProductStockMovement;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class CancellationService
 {
     public const PAYMENT_TIMEOUT_REASON = 'Quá thời gian thanh toán';
+
+    public function __construct(private readonly StockService $stockService) {}
 
     public function cancelByCustomer(int $orderId, User $customer, string $reason): bool
     {
@@ -68,12 +68,25 @@ class CancellationService
      */
     public function expireLockedOnlineOrder(Order $order, Collection $payments): bool
     {
-        return $this->cancelLocked($order, $payments, 'system', null, 'Quá thời gian thanh toán', now());
+        if (DB::transactionLevel() < 1) {
+            throw new \LogicException('expireLockedOnlineOrder must run inside the caller transaction.');
+        }
+
+        return $this->cancelLocked($order, $payments, 'system', null, self::PAYMENT_TIMEOUT_REASON, now());
+    }
+
+    public function isOnlineOrderExpired(Order $order, ?Carbon $at = null): bool
+    {
+        return $this->isPaymentExpired($order, $at ?? now());
     }
 
     private function cancelById(int $orderId, string $actorType, ?User $actor, string $reason): bool
     {
-        return DB::transaction(function () use ($orderId, $actorType, $actor, $reason): bool {
+        if ($actorType !== 'system') {
+            $reason = $this->validatedReason($reason);
+        }
+
+        $cancelled = DB::transaction(function () use ($orderId, $actorType, $actor, $reason): bool {
             $order = Order::query()->whereKey($orderId)->lockForUpdate()->firstOrFail();
             if ($actorType === 'customer' && $order->user_id !== $actor?->id) {
                 abort(404);
@@ -87,6 +100,16 @@ class CancellationService
 
             return $this->cancelLocked($order, $payments, $actorType, $actor, $reason, now());
         }, 3);
+
+        if ($cancelled) {
+            Log::info('Order cancelled.', [
+                'order_id' => $orderId,
+                'actor_type' => $actorType,
+                'actor_user_id' => $actor?->id,
+            ]);
+        }
+
+        return $cancelled;
     }
 
     private function cancelLocked(
@@ -113,60 +136,14 @@ class CancellationService
             if (! in_array($order->payment_method, $onlineMethods, true)
                 || ! in_array($order->payment_status, $unpaidStatuses, true)
                 || $hasPaidPayment
-                || ! $order->payment_expires_at
-                || $order->payment_expires_at->isFuture()) {
+                || ! $this->isOnlineOrderExpired($order, $now)) {
+
                 return false;
             }
         }
 
-        $orderItems = OrderItem::query()
-            ->where('order_id', $order->id)
-            ->orderBy('product_id')
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
-        $orderItemIds = $orderItems->pluck('id');
-        $deductedMovements = ProductStockMovement::query()
-            ->whereIn('order_item_id', $orderItemIds)
-            ->where('movement_type', 'order_deducted')
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('order_item_id');
-        $restockedIds = ProductStockMovement::query()
-            ->whereIn('order_item_id', $orderItemIds)
-            ->where('movement_type', 'order_cancelled_restocked')
-            ->lockForUpdate()
-            ->pluck('order_item_id')
-            ->all();
-        $restockedLookup = array_fill_keys($restockedIds, true);
+        $this->stockService->restockForCancellation($order, $actor);
 
-        $itemsToRestock = $orderItems->filter(fn (OrderItem $item) => $deductedMovements->has($item->id) && ! isset($restockedLookup[$item->id])
-        );
-        $productIds = $itemsToRestock->pluck('product_id')->unique()->sort()->values();
-        $products = Product::withTrashed()
-            ->whereIn('id', $productIds)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('id');
-
-        foreach ($itemsToRestock as $item) {
-            $product = $products->get($item->product_id);
-            if (! $product) {
-                throw ValidationException::withMessages(['order' => 'Không thể hoàn kho vì thiếu sản phẩm trong đơn hàng.']);
-            }
-
-            $product->increment('stock', $item->quantity);
-            ProductStockMovement::query()->create([
-                'product_id' => $item->product_id,
-                'order_item_id' => $item->id,
-                'movement_type' => 'order_cancelled_restocked',
-                'direction' => 'in',
-                'quantity' => $item->quantity,
-                'actor_user_id' => $actor?->id,
-                'note' => "Hoàn kho cho đơn {$order->order_code}",
-            ]);
-        }
 
         $wasPaid = in_array($order->payment_status, ['paid', 'completed'], true)
             || $payments->contains(fn (Payment $payment) => in_array($payment->status, ['paid', 'completed'], true));
@@ -201,5 +178,29 @@ class CancellationService
         ]);
 
         return true;
+    }
+
+    private function isPaymentExpired(Order $order, Carbon $now): bool
+    {
+        if (! $order->payment_expires_at || ! $order->created_at) {
+            return false;
+        }
+
+        $minimumDeadline = $order->created_at->copy()->addMinutes(30);
+
+        return $order->payment_expires_at->lessThanOrEqualTo($now)
+            && $minimumDeadline->lessThanOrEqualTo($now);
+    }
+
+    private function validatedReason(string $reason): string
+    {
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 255) {
+            throw ValidationException::withMessages([
+                'reason' => 'Lý do hủy là bắt buộc và không được vượt quá 255 ký tự.',
+            ]);
+        }
+
+        return $reason;
     }
 }

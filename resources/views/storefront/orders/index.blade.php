@@ -41,7 +41,7 @@
                 <header class="order-card-header">
                     <div class="order-meta-info">
                         <span class="order-id-tag">Mã đơn <strong>{{ $order->order_code }}</strong></span>
-                        <span>Đặt ngày {{ $order->created_at?->format('d/m/Y H:i') }}</span>
+                        <span>Đặt ngày {{ $order->created_at?->copy()->timezone(config('app.display_timezone', 'Asia/Ho_Chi_Minh'))->format('d/m/Y H:i') }}</span>
                     </div>
                     <x-badge :variant="$statusVariant" id="orders-status-{{ $order->id }}">
                         {{ $statusLabel }}
@@ -68,8 +68,8 @@
                                 <div class="text-muted small">Số lượng: {{ $item->quantity }}</div>
                             </div>
                             <div class="order-item-price">
-                                <span class="text-muted small">{{ number_format((float) $item->unit_price, 0, ',', '.') }}₫ / sản phẩm</span>
-                                <strong>{{ number_format((float) $item->line_total, 0, ',', '.') }}₫</strong>
+                                <span class="text-muted small">{{ $item->unit_price_display }}₫ / sản phẩm</span>
+                                <strong>{{ $item->line_total_display }}₫</strong>
                             </div>
                         </div>
                     @endforeach
@@ -77,8 +77,8 @@
 
                 <footer class="order-card-footer">
                     <div class="order-total-display">
-                        <span class="text-muted">{{ $order->items->sum('quantity') }} sản phẩm · {{ $order->payment_method === 'cod' ? 'Thanh toán khi nhận hàng' : 'Thanh toán online' }} · {{ $order->latestPayment?->status ?? $order->payment_status }}</span>
-                        <strong>{{ number_format((float) $order->total, 0, ',', '.') }}₫</strong>
+                        <span class="text-muted">{{ $order->items->sum('quantity') }} sản phẩm · {{ $order->payment_method_label }} · {{ $order->payment_status_label }}</span>
+                        <strong>{{ $order->total_display }}₫</strong>
                     </div>
                     <div class="order-actions-wrap">
                         <a href="{{ route('orders.show', $order) }}" class="btn btn-primary btn-sm" id="orders-detail-{{ $order->id }}">
