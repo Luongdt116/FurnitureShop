@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductStockMovement;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -94,13 +95,13 @@ class CancellationService
         string $actorType,
         ?User $actor,
         string $reason,
-        \Illuminate\Support\Carbon $now
+        Carbon $now
     ): bool {
         if (in_array($order->status, ['cancelled', 'shipping', 'delivered'], true)) {
             return false;
         }
 
-        if (!in_array($order->status, ['preparing', 'awaiting_shipment'], true)) {
+        if (! in_array($order->status, ['preparing', 'awaiting_shipment'], true)) {
             return false;
         }
 
@@ -109,10 +110,10 @@ class CancellationService
             $unpaidStatuses = ['pending', 'failed', 'expired'];
             $hasPaidPayment = $payments->contains(fn (Payment $payment) => in_array($payment->status, ['paid', 'completed'], true));
 
-            if (!in_array($order->payment_method, $onlineMethods, true)
-                || !in_array($order->payment_status, $unpaidStatuses, true)
+            if (! in_array($order->payment_method, $onlineMethods, true)
+                || ! in_array($order->payment_status, $unpaidStatuses, true)
                 || $hasPaidPayment
-                || !$order->payment_expires_at
+                || ! $order->payment_expires_at
                 || $order->payment_expires_at->isFuture()) {
                 return false;
             }
@@ -139,8 +140,7 @@ class CancellationService
             ->all();
         $restockedLookup = array_fill_keys($restockedIds, true);
 
-        $itemsToRestock = $orderItems->filter(fn (OrderItem $item) =>
-            $deductedMovements->has($item->id) && !isset($restockedLookup[$item->id])
+        $itemsToRestock = $orderItems->filter(fn (OrderItem $item) => $deductedMovements->has($item->id) && ! isset($restockedLookup[$item->id])
         );
         $productIds = $itemsToRestock->pluck('product_id')->unique()->sort()->values();
         $products = Product::withTrashed()
@@ -152,7 +152,7 @@ class CancellationService
 
         foreach ($itemsToRestock as $item) {
             $product = $products->get($item->product_id);
-            if (!$product) {
+            if (! $product) {
                 throw ValidationException::withMessages(['order' => 'Không thể hoàn kho vì thiếu sản phẩm trong đơn hàng.']);
             }
 

@@ -95,7 +95,7 @@ PROMPT;
 
                     return $exception instanceof RequestException && $exception->response->serverError();
                 }, throw: false)
-                ->post($baseUrl . '/interactions', [
+                ->post($baseUrl.'/interactions', [
                     'model' => $model,
                     'input' => json_encode($input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     'system_instruction' => $systemInstruction,

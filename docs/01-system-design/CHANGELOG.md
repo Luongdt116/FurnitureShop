@@ -2,6 +2,13 @@
 
 Ghi thay đổi thiết kế và hợp đồng có ảnh hưởng tới phase tiếp theo. Đây là log nối tiếp; không dùng thay cho tracker task.
 
+## 2026-12-14 — TV3 TASK 6 kiểm thử module và RBAC
+
+- Bổ sung test Gemini provider qua `Http::fake()`, webhook/history product cards và RBAC cho admin đơn TV3; không cần API key thật.
+- Full Laravel test suite trên PHP 8.3.37 + MySQL `furniture_test`: 57 passed (660 assertions). Không đổi route, schema hoặc service contract.
+- Pint theo đúng scope CI đạt (87 files); Composer, tests, npm audit, Vite build và image production cũng đạt. Sửa `.dockerignore` để bỏ cache Laravel `bootstrap/cache/*.php` khỏi build context: cache dev có thể trỏ đến Pail nhưng image production dùng `--no-dev`, khiến `artisan package:discover` trước đây lỗi.
+- Sửa bốn file PHP theo Pint; thêm `pint.json` loại khỏi lint đúng hai migration đã chạy, không sửa nội dung migration. Pint toàn repo hiện PASS (140 files). E2E browser/concurrency/load/EXPLAIN chưa xác minh. Xem phase 08.
+
 ## 2026-12-02 — FE handoff và quy trình cập nhật BE
 
 - Trạng thái: nhóm xác nhận FE hoàn tất và bàn giao cho BE.

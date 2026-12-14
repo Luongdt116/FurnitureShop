@@ -138,7 +138,7 @@ class ChatController extends Controller
             return false;
         }
 
-        $urlOrigin = strtolower($parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : ''));
+        $urlOrigin = strtolower($parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : ''));
 
         return hash_equals(strtolower($origin), $urlOrigin);
     }

@@ -86,7 +86,7 @@ class ReturnInventoryService
                     'direction' => 'in',
                     'quantity' => $quantity,
                     'actor_user_id' => $actor->id,
-                    'note' => 'Nhập lại kho sau khi kiểm tra yêu cầu ' . $lockedRequest->return_code,
+                    'note' => 'Nhập lại kho sau khi kiểm tra yêu cầu '.$lockedRequest->return_code,
                     'created_at' => now(),
                 ]);
             }

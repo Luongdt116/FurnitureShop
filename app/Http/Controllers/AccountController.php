@@ -68,7 +68,7 @@ class AccountController extends Controller
         DB::transaction(function () use ($user, $validated): void {
             $lockedUser = $user->newQuery()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $hasAddresses = $lockedUser->addresses()->exists();
-            $makeDefault = (bool) ($validated['is_default'] ?? false) || !$hasAddresses;
+            $makeDefault = (bool) ($validated['is_default'] ?? false) || ! $hasAddresses;
 
             if ($makeDefault) {
                 $lockedUser->addresses()->update(['is_default' => false]);

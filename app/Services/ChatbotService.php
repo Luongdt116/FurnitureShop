@@ -56,7 +56,7 @@ class ChatbotService
             $preferences['dimensions'] ?? null,
             $preferences['notes'] ?? null,
         ]));
-        $context = $this->normalize(implode(' ', $previousUserMessages->take(-5)->all()) . ' ' . $message . ' ' . $preferenceContext);
+        $context = $this->normalize(implode(' ', $previousUserMessages->take(-5)->all()).' '.$message.' '.$preferenceContext);
 
         if ($this->isExplicitlyOffTopic($normalized)
             || (! $this->isInStoreScope($normalized)
@@ -134,7 +134,7 @@ class ChatbotService
         $selectedProductType = isset($preferences['product_type'])
             ? $this->normalize($preferences['product_type'])
             : '';
-        $query = $context . ' ' . ($productTypeHints[$selectedProductType] ?? '');
+        $query = $context.' '.($productTypeHints[$selectedProductType] ?? '');
         if ($this->isRecommendationRequest($context)) {
             $missingDetail = $this->nextMissingRecommendationDetail($context, $preferences);
             if ($missingDetail !== null) {
@@ -180,7 +180,7 @@ class ChatbotService
 
             return [
                 'response' => $candidateMode === 'alternative' && $selectedProducts->isNotEmpty()
-                    ? 'Mình chưa tìm thấy sản phẩm khớp đầy đủ các tiêu chí. Đây là lựa chọn thay thế đang còn hàng để bạn tham khảo. ' . $providerAnswer['response']
+                    ? 'Mình chưa tìm thấy sản phẩm khớp đầy đủ các tiêu chí. Đây là lựa chọn thay thế đang còn hàng để bạn tham khảo. '.$providerAnswer['response']
                     : $providerAnswer['response'],
                 'products' => $this->productCards($selectedProducts),
                 'suggestedQuestions' => $providerAnswer['suggested_questions'],
@@ -273,8 +273,8 @@ class ChatbotService
         if ($category !== null) {
             $query->where(function ($builder) use ($category): void {
                 foreach (self::CATEGORIES[$category] as $term) {
-                    $builder->orWhere('name', 'like', '%' . $term . '%')
-                        ->orWhereHas('category', fn ($categoryQuery) => $categoryQuery->where('name', 'like', '%' . $term . '%'));
+                    $builder->orWhere('name', 'like', '%'.$term.'%')
+                        ->orWhereHas('category', fn ($categoryQuery) => $categoryQuery->where('name', 'like', '%'.$term.'%'));
                 }
             });
         }
@@ -317,8 +317,8 @@ class ChatbotService
         if ($category !== null) {
             $query->where(function ($builder) use ($category): void {
                 foreach (self::CATEGORIES[$category] as $term) {
-                    $builder->orWhere('name', 'like', '%' . $term . '%')
-                        ->orWhereHas('category', fn ($categoryQuery) => $categoryQuery->where('name', 'like', '%' . $term . '%'));
+                    $builder->orWhere('name', 'like', '%'.$term.'%')
+                        ->orWhereHas('category', fn ($categoryQuery) => $categoryQuery->where('name', 'like', '%'.$term.'%'));
                 }
             });
         }
@@ -345,7 +345,7 @@ class ChatbotService
             if ($product->primaryImage?->path) {
                 $storedPath = ltrim($product->primaryImage->path, '/');
                 $storedPath = preg_replace('#^(storage/)+#', '', $storedPath);
-                $imageUrl = '/storage/' . $storedPath;
+                $imageUrl = '/storage/'.$storedPath;
             }
 
             $attributes = array_filter([
@@ -402,7 +402,7 @@ class ChatbotService
     private function colorFor(string $message): ?string
     {
         foreach (self::COLORS as $color) {
-            if ($this->hasAny($message, ['mau ' . $color])) {
+            if ($this->hasAny($message, ['mau '.$color])) {
                 return $color;
             }
 
@@ -469,7 +469,7 @@ class ChatbotService
     private function hasAny(string $message, array $terms): bool
     {
         foreach ($terms as $term) {
-            $pattern = '/(?<![a-z0-9])' . preg_quote($term, '/') . '(?![a-z0-9])/u';
+            $pattern = '/(?<![a-z0-9])'.preg_quote($term, '/').'(?![a-z0-9])/u';
             if (preg_match($pattern, $message) === 1) {
                 return true;
             }

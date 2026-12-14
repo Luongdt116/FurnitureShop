@@ -87,6 +87,7 @@ class OrderLookupController extends Controller
 
         if (filter_var($submitted, FILTER_VALIDATE_EMAIL)) {
             $expectedEmail = mb_strtolower(trim((string) $order->user?->email));
+
             return $expectedEmail !== '' && hash_equals($expectedEmail, mb_strtolower($submitted));
         }
 
@@ -101,7 +102,7 @@ class OrderLookupController extends Controller
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
 
         if (str_starts_with($digits, '84')) {
-            $digits = '0' . substr($digits, 2);
+            $digits = '0'.substr($digits, 2);
         }
 
         return $digits;
@@ -119,7 +120,7 @@ class OrderLookupController extends Controller
             return str_repeat('*', strlen($digits));
         }
 
-        return str_repeat('*', strlen($digits) - 4) . substr($digits, -4);
+        return str_repeat('*', strlen($digits) - 4).substr($digits, -4);
     }
 
     private function maskAddress(?string $address): string
