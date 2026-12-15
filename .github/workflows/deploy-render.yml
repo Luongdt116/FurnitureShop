@@ -1,0 +1,55 @@
+name: Deploy to Render
+
+# ==============================================================================
+# Continuous Delivery Pipeline for FurnitureShop (Render Docker Web Service)
+# - Triggers ONLY after the `CI` workflow succeeds on a push to `main` (or
+#   manual dispatch on `main`) — NEVER executes on pull requests or forks.
+# - Triggers Render build & deploy via Render Deploy Hook stored in GitHub
+#   Secrets (`RENDER_DEPLOY_HOOK_URL`).
+# ==============================================================================
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-render-production
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  deploy-render:
+    name: Trigger Render Deploy
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+
+    steps:
+      - name: Check Render Deploy Hook secret
+        id: check_render
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::RENDER_DEPLOY_HOOK_URL secret is not set. Add it in GitHub Repository Settings -> Secrets and variables -> Actions to enable automatic Render deploys."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger Render Deploy Hook
+        if: steps.check_render.outputs.configured == 'true'
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo "Render deploy triggered successfully. Check the Render dashboard for build and /up health check status."
