@@ -21,7 +21,7 @@ export class ChatWidget extends BaseComponent {
       z-index: 9999;
       bottom: 20px;
       right: 20px;
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: 'Open Sans', sans-serif;
     }
 
     :host([position="bottom-left"]) {
@@ -99,7 +99,7 @@ export class ChatWidget extends BaseComponent {
             z-index: 9999;
             bottom: 20px;
             right: 20px;
-            font-family: system-ui, -apple-system, sans-serif;
+            font-family: 'Open Sans', sans-serif;
           }
 
           :host([position="bottom-left"]) {

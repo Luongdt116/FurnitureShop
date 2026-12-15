@@ -31,30 +31,36 @@
                         <input type="hidden" name="redirect" value="{{ $redirectAfterAuth }}">
                         <div class="auth-page-field">
                             <label class="form-label" for="auth-register-name">Họ và tên</label>
-                            <input class="form-control form-input" type="text" id="auth-register-name" name="name" value="{{ old('name') }}" autocomplete="name" placeholder="Nguyễn Văn An" required>
+                            <input class="form-control form-input @error('name') is-invalid @enderror" type="text" id="auth-register-name" name="name" value="{{ old('name') }}" autocomplete="name" placeholder="Nguyễn Văn An" aria-describedby="auth-register-name-error" required>
+                            @error('name')<div id="auth-register-name-error" class="invalid-feedback d-block" role="alert">{{ $message }}</div>@enderror
                         </div>
                         <div class="auth-page-field">
                             <label class="form-label" for="auth-register-email">Địa chỉ email</label>
-                            <input class="form-control form-input" type="email" id="auth-register-email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="ban@email.com" required>
+                            <input class="form-control form-input @error('email') is-invalid @enderror" type="email" id="auth-register-email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="ban@email.com" aria-describedby="auth-register-email-error" required>
+                            @error('email')<div id="auth-register-email-error" class="invalid-feedback d-block" role="alert">{{ $message }}</div>@enderror
                         </div>
                         <div class="auth-page-field">
-                            <label class="form-label" for="auth-register-phone">Số điện thoại</label>
-                            <input class="form-control form-input" type="tel" id="auth-register-phone" name="phone" value="{{ old('phone') }}" autocomplete="tel" inputmode="tel" placeholder="0912 345 678" required>
+                            <label class="form-label" for="auth-register-phone">Số điện thoại (10 chữ số)</label>
+                            <input class="form-control form-input @error('phone') is-invalid @enderror" type="tel" id="auth-register-phone" name="phone" value="{{ old('phone') }}" autocomplete="tel" inputmode="numeric" pattern="0[35789][0-9]{8}" maxlength="10" aria-describedby="auth-register-phone-help" placeholder="0912345678" required>
+                            <small id="auth-register-phone-help">Nhập 10 chữ số liền nhau, bắt đầu bằng 03, 05, 07, 08 hoặc 09.</small>
+                            @error('phone')<div class="invalid-feedback d-block" role="alert">{{ $message }}</div>@enderror
                         </div>
                         <div class="auth-page-field">
                             <label class="form-label" for="auth-register-password">Mật khẩu</label>
                             <div class="input-group">
-                                <input class="form-control form-input auth-password-input" type="password" id="auth-register-password" name="password" autocomplete="new-password" minlength="8" placeholder="Tối thiểu 8 ký tự" required>
+                                <input class="form-control form-input auth-password-input @error('password') is-invalid @enderror" type="password" id="auth-register-password" name="password" autocomplete="new-password" minlength="8" placeholder="Tối thiểu 8 ký tự" aria-describedby="auth-register-password-help auth-register-password-error" required>
                                 <button class="btn" type="button" data-password-toggle="auth-register-password" aria-controls="auth-register-password" aria-label="Hiện mật khẩu" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
                             </div>
-                            <small>Tối thiểu 8 ký tự, gồm ít nhất một chữ cái và một chữ số.</small>
+                            <small id="auth-register-password-help">Tối thiểu 8 ký tự, gồm ít nhất một chữ cái và một chữ số.</small>
+                            @error('password')<div id="auth-register-password-error" class="invalid-feedback d-block" role="alert">{{ $message }}</div>@enderror
                         </div>
                         <div class="auth-page-field">
                             <label class="form-label" for="auth-register-confirmation">Nhập lại mật khẩu</label>
                             <div class="input-group">
-                                <input class="form-control form-input auth-password-input" type="password" id="auth-register-confirmation" name="password_confirmation" autocomplete="new-password" placeholder="Nhập lại mật khẩu" required>
+                                <input class="form-control form-input auth-password-input @error('password') is-invalid @enderror" type="password" id="auth-register-confirmation" name="password_confirmation" autocomplete="new-password" minlength="8" placeholder="Nhập lại mật khẩu" aria-describedby="auth-register-confirmation-error" required>
                                 <button class="btn" type="button" data-password-toggle="auth-register-confirmation" aria-controls="auth-register-confirmation" aria-label="Hiện mật khẩu" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
                             </div>
+                            @error('password')<div id="auth-register-confirmation-error" class="invalid-feedback d-block" role="alert">{{ $message }}</div>@enderror
                         </div>
                         <button class="btn auth-submit w-100" type="submit" id="auth-register-submit">Tạo tài khoản <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
                     </form>

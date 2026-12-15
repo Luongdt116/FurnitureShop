@@ -37,9 +37,9 @@
     --status-info-bg: #f0f9ff;
     
     /* Typography */
-    --font-heading: 'Outfit', 'Playfair Display', Georgia, serif;
-    --font-serif: 'Playfair Display', Georgia, serif;
-    --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-heading: 'Open Sans', sans-serif;
+    --font-serif: 'Open Sans', sans-serif;
+    --font-body: 'Open Sans', sans-serif;
     
     /* Radii */
     --radius-xs: 6px;

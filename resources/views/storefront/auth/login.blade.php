@@ -33,14 +33,16 @@
                         <input type="hidden" name="redirect" value="{{ $redirectAfterAuth }}">
                         <div class="auth-page-field">
                             <label class="form-label" for="auth-login-email">Địa chỉ email</label>
-                            <input class="form-control form-input" type="email" id="auth-login-email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="ban@email.com" required autofocus>
+                            <input class="form-control form-input @error('email') is-invalid @enderror" type="email" id="auth-login-email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="ban@email.com" aria-describedby="auth-login-email-error" required autofocus>
+                            @error('email')<div id="auth-login-email-error" class="invalid-feedback d-block" role="alert">{{ $message }}</div>@enderror
                         </div>
                         <div class="auth-page-field">
                             <label class="form-label" for="auth-login-password">Mật khẩu</label>
                             <div class="input-group">
-                                <input class="form-control form-input auth-password-input" type="password" id="auth-login-password" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+                                <input class="form-control form-input auth-password-input @error('password') is-invalid @enderror" type="password" id="auth-login-password" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu" aria-describedby="auth-login-password-error" required>
                                 <button class="btn" type="button" id="auth-password-toggle" aria-controls="auth-login-password" aria-label="Hiện mật khẩu" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
                             </div>
+                            @error('password')<div id="auth-login-password-error" class="invalid-feedback d-block" role="alert">{{ $message }}</div>@enderror
                         </div>
                         <div class="auth-page-links">
                             <label class="d-flex gap-2 align-items-center"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Ghi nhớ đăng nhập</label>
