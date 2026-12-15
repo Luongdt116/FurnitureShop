@@ -19,25 +19,22 @@
 ## 2. HƯỚNG DẪN CÀI ĐẶT NHANH (QUICK START)
 
 ```bash
-# 1. Cài đặt các thư viện PHP
+# 1. Cài đặt PHP/frontend dependencies
 composer install
-
-# 2. Cài đặt và đóng gói tài nguyên frontend
 npm install
 npm run build
 
-# 3. Tạo file cấu hình môi trường .env (nếu chưa có)
+# 2. Tạo file .env và APP_KEY nếu chưa có
 cp .env.example .env
 php artisan key:generate
 
-# 4. Khởi chạy Docker MySQL (nếu dùng Docker)
-docker compose up -d
+# 3. Build và khởi chạy PHP-FPM + Nginx + MySQL
+# Migration chạy tự động, không xóa dữ liệu hiện có
+docker compose up --build -d
 
-# 5. Chạy migration và nạp dữ liệu mẫu chuẩn kế toán
-php artisan migrate:fresh --seed --seeder=FurnitureShopSeeder
-
-# 6. Khởi động máy chủ phát triển
-php artisan serve
+# 4. Tùy chọn: nạp tài khoản và sản phẩm mẫu một lần
+# docker compose exec app php artisan db:seed --class=DemoAccountsSeeder --force
+# docker compose exec app php artisan db:seed --class=DemoCatalogSeeder --force
 ```
 
 Truy cập:
@@ -54,9 +51,10 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Compose sẽ khởi động MySQL, chạy migration và dữ liệu mẫu, mở ứng dụng tại [http://localhost:8000](http://localhost:8000), phpMyAdmin tại [http://localhost:8080](http://localhost:8080), và chạy scheduler để tự hủy đơn online quá hạn. MySQL được ánh xạ ra máy host tại cổng `3307`.
+Compose khởi động MySQL, chạy migration rồi phục vụ Laravel bằng PHP-FPM sau Nginx. Ứng dụng ở [http://localhost:8000](http://localhost:8000), phpMyAdmin ở [http://localhost:8080](http://localhost:8080), scheduler tự xử lý đơn online quá hạn. MySQL được ánh xạ ra máy host tại cổng `3307`.
+Để giảm độ trễ đọc/ghi trên Docker Desktop Windows, cache, session, Blade đã biên dịch và log dùng named volume do Docker quản lý; volume MySQL `dbdata` không đổi. OPcache đang ở chế độ ưu tiên tốc độ: sau khi sửa PHP/Blade, chạy `docker compose restart app` để nạp mã mới. Sau khi sửa `.env` hoặc cấu hình Laravel, chạy `docker compose exec app php artisan config:clear` rồi restart app. Không dùng `docker compose down -v` nếu cần giữ dữ liệu database và các volume runtime. Demo seeders không tự chạy mỗi lần khởi động để tránh ghi đè dữ liệu mẫu. Khi cần nạp tài khoản và sản phẩm mẫu, chạy `docker compose exec app php artisan db:seed --class=DemoAccountsSeeder` và `docker compose exec app php artisan db:seed --class=DemoCatalogSeeder`.
 
-Xem log bằng `docker compose logs -f app scheduler`. Dừng các container bằng `docker compose down`; lệnh này giữ lại dữ liệu MySQL trong volume `dbdata`.
+Xem log bằng `docker compose logs -f app nginx scheduler`. Dừng các container bằng `docker compose down`; lệnh này giữ lại dữ liệu MySQL trong volume `dbdata`.
 
 ---
 
