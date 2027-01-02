@@ -143,6 +143,7 @@ class OrderController extends Controller
             'returnTransitions' => self::RETURN_TRANSITIONS,
         ]);
     }
+
     public function show(Order $order): View
     {
         $order->load([
