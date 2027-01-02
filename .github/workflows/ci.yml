@@ -109,7 +109,7 @@ jobs:
           if-no-files-found: ignore
 
   docker-production-build:
-    name: Build Production Cloud Run Image
+    name: Build Production Docker Image
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: test-and-build
