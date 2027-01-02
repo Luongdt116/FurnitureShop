@@ -33,7 +33,7 @@
         </li>
 
         <li class="admin-menu-header">BÁN HÀNG & DỊCH VỤ</li>
-        <li class="admin-menu-item {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}" id="admin-nav-orders">
+        <li class="admin-menu-item {{ (request()->routeIs('admin.orders.*') || request()->routeIs('admin.returns.*')) ? 'active' : '' }}" id="admin-nav-orders">
             <a href="{{ route('admin.orders.index') ?? '#' }}" class="d-flex align-items-center gap-3 text-decoration-none w-100 text-reset">
                 <span class="menu-icon"><i class="fas fa-receipt"></i></span>
                 <span>Đơn hàng & Đổi trả</span>

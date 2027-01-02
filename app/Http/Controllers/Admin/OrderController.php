@@ -34,6 +34,16 @@ class OrderController extends Controller
         'cancelled' => [],
     ];
 
+    private const RETURN_STATUS_LABELS = [
+        'requested' => 'Chờ tiếp nhận',
+        'approved' => 'Đã duyệt',
+        'received' => 'Đã nhận hàng',
+        'inspected' => 'Đã kiểm tra',
+        'completed' => 'Đã hoàn tất',
+        'rejected' => 'Đã từ chối',
+        'cancelled' => 'Đã hủy',
+    ];
+
     private const RETURN_TRANSITIONS = [
         'requested' => ['approved', 'rejected'],
         'approved' => ['received', 'rejected'],
@@ -55,6 +65,7 @@ class OrderController extends Controller
         ]);
 
         $orders = Order::query()
+            ->whereDoesntHave('returnRequests')
             ->select([
                 'id',
                 'order_code',
@@ -90,6 +101,48 @@ class OrderController extends Controller
         ]);
     }
 
+    public function returnsIndex(Request $request): View
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:150'],
+            'status' => ['nullable', Rule::in(array_keys(self::RETURN_STATUS_LABELS))],
+            'return_type' => ['nullable', Rule::in(['exchange', 'refund'])],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+
+        $returnRequests = ReturnRequest::query()
+            ->with([
+                'order:id,order_code,recipient_name,phone,total,status',
+                'user:id,name,email',
+                'items.orderItem:id,product_name',
+            ])
+            ->when($filters['q'] ?? null, function ($query, string $term): void {
+                $query->where(function ($query) use ($term): void {
+                    $query->where('return_code', 'like', "%{$term}%")
+                        ->orWhereHas('order', function ($orderQuery) use ($term): void {
+                            $orderQuery->where('order_code', 'like', "%{$term}%")
+                                ->orWhere('recipient_name', 'like', "%{$term}%")
+                                ->orWhere('phone', 'like', "%{$term}%");
+                        })
+                        ->orWhereHas('user', fn ($userQuery) => $userQuery->where('email', 'like', "%{$term}%"));
+                });
+            })
+            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->when($filters['return_type'] ?? null, fn ($query, string $type) => $query->where('return_type', $type))
+            ->when($filters['from'] ?? null, fn ($query, string $date) => $query->where('requested_at', '>=', Carbon::parse($date)->startOfDay()))
+            ->when($filters['to'] ?? null, fn ($query, string $date) => $query->where('requested_at', '<=', Carbon::parse($date)->endOfDay()))
+            ->latest('requested_at')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('admin.returns.index', [
+            'returnRequests' => $returnRequests,
+            'filters' => $filters,
+            'returnStatusLabels' => self::RETURN_STATUS_LABELS,
+            'returnTransitions' => self::RETURN_TRANSITIONS,
+        ]);
+    }
     public function show(Order $order): View
     {
         $order->load([

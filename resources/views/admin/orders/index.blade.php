@@ -21,6 +21,10 @@
         </div>
     </div>
 
+    <nav class="admin-order-tabs" aria-label="Quản lý đơn hàng và đổi trả" id="admin-order-tabs">
+        <a href="{{ route('admin.orders.index') }}" class="admin-order-tab active" id="admin-order-tab-orders" aria-current="page"><i class="fas fa-receipt"></i> Đơn hàng</a>
+        <a href="{{ route('admin.returns.index') }}" class="admin-order-tab" id="admin-order-tab-returns"><i class="fas fa-arrow-rotate-left"></i> Đổi trả / Hoàn tiền</a>
+    </nav>
     <div class="admin-card mb-4" id="admin-order-filters-card">
         <form action="{{ route('admin.orders.index') }}" method="GET" class="admin-order-filter-form" id="admin-order-filter-form">
             <div class="admin-filter-field admin-filter-search">

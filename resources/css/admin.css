@@ -432,3 +432,55 @@
 .admin-view-panel.active {
     display: block;
 }
+
+/* Separate order management from returns processing. */
+.admin-order-tabs {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 20px;
+    padding: 6px;
+    width: fit-content;
+    max-width: 100%;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+}
+.admin-order-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 9px 16px;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-weight: 700;
+    text-decoration: none;
+    transition: color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+}
+.admin-order-tab:hover { color: var(--primary); background: #fff; }
+.admin-order-tab.active { color: #fff; background: var(--primary); box-shadow: var(--shadow-sm); }
+.admin-return-list { display: grid; gap: 16px; padding: 18px; }
+.admin-return-work-item { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(340px, .9fr); gap: 20px; padding: 20px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: #fff; }
+.admin-return-work-summary { min-width: 0; }
+.admin-return-work-meta p { margin: 9px 0; }
+.admin-return-work-links { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.admin-return-work-links a { color: var(--primary); font-weight: 700; text-decoration: none; }
+.admin-return-work-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; padding: 16px; border-radius: var(--radius-sm); background: var(--bg-subtle); }
+.admin-return-work-form .admin-filter-field { min-width: 0; }
+.admin-return-work-form .admin-return-work-note { grid-column: 1 / -1; }
+.admin-return-work-form > button { justify-self: start; }
+.admin-return-closed { align-self: center; color: var(--text-secondary); font-weight: 700; }
+.admin-return-empty { padding: 56px 20px; text-align: center; }
+.admin-return-empty > i { margin-bottom: 12px; color: var(--accent); font-size: 2rem; }
+.admin-return-empty h2 { font-size: 1.15rem; }
+@media (max-width: 1100px) {
+    .admin-return-work-item { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+    .admin-order-tabs { width: 100%; }
+    .admin-order-tab { flex: 1; justify-content: center; padding-inline: 9px; font-size: .85rem; }
+    .admin-return-list { padding: 10px; }
+    .admin-return-work-item { padding: 14px; }
+    .admin-return-work-form { grid-template-columns: 1fr; }
+    .admin-return-work-form .admin-return-work-note { grid-column: auto; }
+}

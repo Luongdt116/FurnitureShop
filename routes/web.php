@@ -267,6 +267,7 @@ Route::middleware(['auth', 'active', 'admin'])->prefix('admin')->name('admin.')-
 
     // 5.5 Orders & Returns Management (Teammate 3 Slot)
     Route::get('/orders', [AdminOrderController::class, 'index'])->middleware('permission:orders.view')->name('orders.index');
+    Route::get('/returns', [AdminOrderController::class, 'returnsIndex'])->middleware('permission:orders.view')->name('returns.index');
     Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->middleware('permission:orders.view')->name('orders.show');
     Route::patch('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->middleware('permission:orders.update')->name('orders.status');
     Route::patch('/orders/{order}/tracking', [AdminOrderController::class, 'updateTracking'])->middleware('permission:orders.update')->name('orders.tracking');
